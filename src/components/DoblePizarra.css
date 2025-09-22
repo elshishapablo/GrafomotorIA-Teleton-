@@ -25,7 +25,8 @@
   content: 'Figura de referencia';
   position: absolute;
   top: 20px;
-  left: 20px;
+  left: 25%;
+  transform: translateX(-50%);
   background: rgba(227, 6, 19, 0.9);
   color: white;
   padding: 8px 16px;
@@ -37,8 +38,8 @@
 }
 
 .doble-pizarra-container[data-posicion-figura="derecha"]::after {
-  left: auto;
-  right: 20px;
+  left: 25%;
+  transform: translateX(-50%);
 }
 
 /* Etiqueta de área de dibujo usando un elemento adicional */
@@ -46,7 +47,8 @@
   content: 'Área de dibujo';
   position: absolute;
   top: 20px;
-  right: 20px;
+  left: 75%;
+  transform: translateX(-50%);
   background: rgba(0, 150, 0, 0.9);
   color: white;
   padding: 8px 16px;
@@ -58,14 +60,14 @@
 }
 
 .doble-pizarra-container[data-posicion-figura="derecha"] .etiqueta-dibujo {
-  right: auto;
-  left: 20px;
+  left: 75%;
+  transform: translateX(-50%);
 }
 
 /* Responsive para tablets */
 @media (max-width: 768px) {
   .doble-pizarra-container::after,
-  .doble-pizarra-container::before {
+  .doble-pizarra-container .etiqueta-dibujo {
     font-size: 12px;
     padding: 6px 12px;
   }
@@ -74,25 +76,8 @@
 /* Responsive para móviles */
 @media (max-width: 480px) {
   .doble-pizarra-container::after,
-  .doble-pizarra-container::before {
+  .doble-pizarra-container .etiqueta-dibujo {
     font-size: 10px;
     padding: 4px 8px;
-    top: 10px;
-  }
-  
-  .doble-pizarra-container::after {
-    left: 10px;
-  }
-  
-  .doble-pizarra-container[data-posicion-figura="derecha"]::after {
-    right: 10px;
-  }
-  
-  .doble-pizarra-container::before {
-    right: 10px;
-  }
-  
-  .doble-pizarra-container[data-posicion-figura="derecha"]::before {
-    left: 10px;
   }
 }

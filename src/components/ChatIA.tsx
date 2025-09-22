@@ -246,6 +246,7 @@ const ChatIA: React.FC<ChatIAProps> = ({
               placeholder="Escribe tu mensaje..."
               rows={1}
               disabled={isLoading}
+              autoFocus={false}
             />
             <button
               className="chat-ia-send"

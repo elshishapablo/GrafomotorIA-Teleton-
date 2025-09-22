@@ -20,6 +20,13 @@ const MenuEjercicio: React.FC<Props> = ({
   mostrarOpcionPosicion = false
 }) => {
   const [abierto, setAbierto] = useState(false);
+  const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
+
+  const handleReiniciar = () => {
+    onReiniciar();
+    setMostrarConfirmacion(false);
+    setAbierto(false);
+  };
 
   return (
     <>
@@ -35,7 +42,7 @@ const MenuEjercicio: React.FC<Props> = ({
         </button>
 
         <ul>
-          <li onClick={onReiniciar}>
+          <li onClick={() => setMostrarConfirmacion(true)}>
             <CgRedo size={18} color="#e30613" />
             Reiniciar ejercicio
           </li>
@@ -87,6 +94,30 @@ const MenuEjercicio: React.FC<Props> = ({
           )}
         </ul>
       </div>
+
+      {/* Modal de confirmación */}
+      {mostrarConfirmacion && (
+        <div className="modal-overlay" onClick={() => setMostrarConfirmacion(false)}>
+          <div className="modal-confirmacion" onClick={(e) => e.stopPropagation()}>
+            <h3>¿Reiniciar ejercicio?</h3>
+            <p>Se perderá todo el progreso actual del ejercicio.</p>
+            <div className="modal-botones">
+              <button 
+                className="btn-cancelar" 
+                onClick={() => setMostrarConfirmacion(false)}
+              >
+                Cancelar
+              </button>
+              <button 
+                className="btn-confirmar" 
+                onClick={handleReiniciar}
+              >
+                Reiniciar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };

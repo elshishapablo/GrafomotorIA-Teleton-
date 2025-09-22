@@ -12,6 +12,7 @@ import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
 import IconoIA from '../../components/IconoIA';
+import { evaluarTrazadoAmigable, evaluarTrazadoMedico } from '../../utils/evaluacionMejorada';
 import './CopiaFigura.css';
 
 // 🎯 Diccionario de IDs reales por figura
@@ -395,19 +396,20 @@ const CopiaFigura: React.FC = () => {
     usuario: { x: number; y: number }[],
     modelo: { x: number; y: number }[]
   ) => {
-    // 👇 **CALCULAR AMBAS EVALUACIONES**
-    const puntuacionAmigable = calcularPrecisionAmigable(usuario, modelo);
-    const puntuacionMedica = calcularPrecisionMedica(usuario, modelo);
+    // 👇 **USAR EL NUEVO SISTEMA DE EVALUACIÓN MEJORADO**
+    const puntuacionAmigable = evaluarTrazadoAmigable(usuario, modelo);
+    const puntuacionMedica = evaluarTrazadoMedico(usuario, modelo);
     
     // 👇 **MOSTRAR AL NIÑO LA EVALUACIÓN AMIGABLE**
     setPuntuacion(puntuacionAmigable);
     setPrecisiones(prev => [...prev, puntuacionMedica]); // Guardar la médica para BD
     setPuntuacionesUsuario(prev => [...prev, puntuacionAmigable]); // Guardar la amigable para resumen IA
     
-    console.log('🎯 EVALUACIÓN DUAL CopiaFigura:', {
+    console.log('🎯 EVALUACIÓN MEJORADA CopiaFigura:', {
       'Para el niño (estrellas)': puntuacionAmigable,
       'Para el terapeuta (datos)': puntuacionMedica,
-      'Diferencia': puntuacionAmigable - puntuacionMedica
+      'Diferencia': puntuacionAmigable - puntuacionMedica,
+      'Sistema': 'Nuevo algoritmo dinámico'
     });
   };
 

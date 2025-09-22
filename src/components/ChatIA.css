@@ -43,13 +43,15 @@
   display: flex;
   flex-direction: column;
   padding: 15px;
+  min-height: 0; /* Permite que el flex funcione correctamente */
 }
 
 .chat-ia-messages {
   flex: 1;
   overflow-y: auto;
   margin-bottom: 15px;
-  max-height: 350px;
+  min-height: 0; /* Permite que el scroll funcione correctamente */
+  padding-bottom: 10px; /* Espacio adicional al final */
 }
 
 .chat-ia-message {
@@ -77,6 +79,7 @@
   display: flex;
   gap: 10px;
   align-items: flex-end;
+  flex-shrink: 0; /* Evita que se reduzca */
 }
 
 .chat-ia-input {

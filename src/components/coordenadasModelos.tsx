@@ -5,12 +5,173 @@ function interpolarLinea(p1: [number, number], p2: [number, number], pasos: numb
   const [x2, y2] = p2;
   return Array.from({ length: pasos }, (_, i) => {
     const t = i / (pasos - 1);
+    // Usar interpolación suave (ease-in-out) para líneas más naturales
+    const smoothT = t * t * (3 - 2 * t); // Función smoothstep
     return [
-      Math.round(x1 + (x2 - x1) * t),
-      Math.round(y1 + (y2 - y1) * t),
+      Math.round(x1 + (x2 - x1) * smoothT),
+      Math.round(y1 + (y2 - y1) * smoothT),
     ];
   });
 }
+
+
+
+function suavizarCoordenadas(
+  coordenadas: [number, number][],
+  ventana: number = 4,
+  pasadas: number = 2,
+  preservarEsquinas: boolean = true,
+  cerrado: boolean = true,
+  umbralAnguloGrados: number = 150,
+  keepIndices?: Set<number> // <- NUEVO: índices fijos que no se suavizan
+): [number, number][] {
+  if (coordenadas.length < Math.max(ventana, 3) || pasadas < 1) return coordenadas.slice();
+
+  let out = coordenadas.slice();
+  const n = out.length;
+
+  const esEsquinaEn = (arr: [number, number][], i: number): boolean => {
+    if (!preservarEsquinas) return false;
+    if (keepIndices && keepIndices.has(i)) return true;
+
+    const prev = cerrado ? (i - 1 + n) % n : Math.max(0, i - 1);
+    const next = cerrado ? (i + 1) % n : Math.min(n - 1, i + 1);
+
+    // En trazo abierto, conserva extremos
+    if (!cerrado && (i === 0 || i === n - 1)) return true;
+
+    const [x0, y0] = arr[prev];
+    const [x1, y1] = arr[i];
+    const [x2, y2] = arr[next];
+
+    const v1x = x0 - x1, v1y = y0 - y1;
+    const v2x = x2 - x1, v2y = y2 - y1;
+
+    const m1 = Math.hypot(v1x, v1y);
+    const m2 = Math.hypot(v2x, v2y);
+    if (m1 === 0 || m2 === 0) return true;
+
+    const cos = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (m1 * m2)));
+    const ang = Math.acos(cos) * 180 / Math.PI;
+
+    return ang < umbralAnguloGrados;
+  };
+
+  for (let p = 0; p < pasadas; p++) {
+    const next: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      if (esEsquinaEn(out, i)) { next.push(out[i]); continue; }
+
+      let sx = 0, sy = 0, peso = 0;
+      const half = Math.floor(ventana / 2);
+
+      for (let k = -half; k <= half; k++) {
+        let idx = i + k;
+        if (cerrado) {
+          idx = (idx % n + n) % n;
+        } else {
+          if (idx < 0 || idx >= n) continue;
+        }
+        const dist = Math.abs(k);
+        const w = Math.exp(-(dist * dist) / (2 * Math.pow(ventana / 3, 2)));
+        sx += out[idx][0] * w;
+        sy += out[idx][1] * w;
+        peso += w;
+      }
+      next.push([sx / peso, sy / peso]);
+    }
+    out = next;
+  }
+  return out;
+}
+
+// Función específica para suavizar círculos con algoritmo especializado
+function suavizarCirculo(coordenadas: [number, number][]): [number, number][] {
+  if (coordenadas.length < 10) return coordenadas;
+  
+  const centroX = coordenadas.reduce((sum, [x]) => sum + x, 0) / coordenadas.length;
+  const centroY = coordenadas.reduce((sum, [, y]) => sum + y, 0) / coordenadas.length;
+  
+  // Calcular radio promedio
+  const radios = coordenadas.map(([x, y]) => 
+    Math.sqrt((x - centroX) ** 2 + (y - centroY) ** 2)
+  );
+  const radioPromedio = radios.reduce((sum, r) => sum + r, 0) / radios.length;
+  
+  // Regenerar círculo perfecto con más puntos
+  const totalPuntos = Math.max(coordenadas.length * 2, 200);
+  const coordenadasSuavizadas: [number, number][] = [];
+  
+  for (let i = 0; i < totalPuntos; i++) {
+    const angulo = (i * 2 * Math.PI) / totalPuntos;
+    const x = centroX + radioPromedio * Math.cos(angulo);
+    const y = centroY + radioPromedio * Math.sin(angulo);
+    coordenadasSuavizadas.push([x, y]);
+  }
+  
+  return coordenadasSuavizadas;
+}
+
+// Función para generar triángulo perfecto con puntas afiladas
+function generarTrianguloPerfecto(vertices: [number, number][], puntosPorLado: number = 100): [number, number][] {
+  if (vertices.length !== 3) return vertices;
+  
+  const [v1, v2, v3] = vertices;
+  const coordenadas: [number, number][] = [];
+  
+  // Lado 1: v1 -> v2 (incluyendo v1 pero no v2)
+  for (let i = 0; i < puntosPorLado; i++) {
+    const t = i / puntosPorLado;
+    const x = v1[0] + (v2[0] - v1[0]) * t;
+    const y = v1[1] + (v2[1] - v1[1]) * t;
+    coordenadas.push([x, y]);
+  }
+  
+  // Lado 2: v2 -> v3 (incluyendo v2 pero no v3)
+  for (let i = 0; i < puntosPorLado; i++) {
+    const t = i / puntosPorLado;
+    const x = v2[0] + (v3[0] - v2[0]) * t;
+    const y = v2[1] + (v3[1] - v2[1]) * t;
+    coordenadas.push([x, y]);
+  }
+  
+  // Lado 3: v3 -> v1 (incluyendo v3 pero no v1)
+  for (let i = 0; i < puntosPorLado; i++) {
+    const t = i / puntosPorLado;
+    const x = v3[0] + (v1[0] - v3[0]) * t;
+    const y = v3[1] + (v1[1] - v3[1]) * t;
+    coordenadas.push([x, y]);
+  }
+  
+  return coordenadas;
+}
+
+// Función para generar estrella perfecta con puntas afiladas
+function generarEstrellaPerfecta(vertices: [number, number][], puntosPorLado: number = 40): [number, number][] {
+  if (vertices.length < 6) return vertices;
+  
+  const coordenadas: [number, number][] = [];
+  
+  // Generar cada lado de la estrella
+  for (let i = 0; i < vertices.length; i++) {
+    const v1 = vertices[i];
+    const v2 = vertices[(i + 1) % vertices.length];
+    
+    // Incluir el vértice inicial
+    coordenadas.push(v1);
+    
+    // Interpolar entre vértices
+    for (let j = 1; j < puntosPorLado; j++) {
+      const t = j / puntosPorLado;
+      const x = v1[0] + (v2[0] - v1[0]) * t;
+      const y = v1[1] + (v2[1] - v1[1]) * t;
+      coordenadas.push([x, y]);
+    }
+  }
+  
+  return coordenadas;
+}
+
 
 function generarEspiral(
   centro: [number, number],
@@ -32,82 +193,163 @@ function generarEspiral(
 
 
 export const modeloCirculo: [number, number][] = (() => {
-  const totalPuntos = 120;
+  const totalPuntos = 300; // Muchos más puntos para máxima suavidad
   const radio = 140;
   const centroX = 490;
   const centroY = 400;
 
-  return Array.from({ length: totalPuntos }, (_, i) => {
+  const coordenadas = Array.from({ length: totalPuntos }, (_, i) => {
     const angulo = (i * 2 * Math.PI) / totalPuntos;
     const x = centroX + radio * Math.cos(angulo);
     const y = centroY + radio * Math.sin(angulo);
-    return [parseFloat(x.toFixed(0)), parseFloat(y.toFixed(0))];
+    return [x, y] as [number, number]; // Sin redondear para máxima precisión
   });
+  
+  // Aplicar algoritmo especializado para círculos perfectos
+  return suavizarCirculo(coordenadas);
 })();
 
-export const modeloCuadrado: [number, number][] = [
-  ...interpolarLinea([350, 260], [630, 260], 30),
-  ...interpolarLinea([630, 260], [630, 540], 30),
-  ...interpolarLinea([630, 540], [350, 540], 30),
-  ...interpolarLinea([350, 540], [350, 260], 30),
-];
+export const modeloCuadrado: [number, number][] = (() => {
+  // Usar muchos más puntos para líneas perfectamente suaves
+  const coordenadas = [
+    ...interpolarLinea([350, 260], [630, 260], 80), // Lado superior - muchos más puntos
+    ...interpolarLinea([630, 260], [630, 540], 80), // Lado derecho - muchos más puntos
+    ...interpolarLinea([630, 540], [350, 540], 80), // Lado inferior - muchos más puntos
+    ...interpolarLinea([350, 540], [350, 260], 80), // Lado izquierdo - muchos más puntos
+  ];
+  
+  // Aplicar suavizado múltiple para eliminar completamente las irregularidades
+  return suavizarCoordenadas(coordenadas, 5, 3); // Ventana 5, 3 pasadas
+})();
 
-export const modeloTriangulo: [number, number][] = [
-  ...interpolarLinea([490, 240], [630, 580], 40),
-  ...interpolarLinea([630, 580], [350, 580], 40),
-  ...interpolarLinea([350, 580], [490, 240], 40),
-];
+export const modeloTriangulo: [number, number][] = (() => {
+  // Definir los 3 vértices del triángulo
+  const vertices: [number, number][] = [
+    [490, 240], // Vértice superior (punta)
+    [630, 580], // Vértice inferior derecho
+    [350, 580]  // Vértice inferior izquierdo
+  ];
+  
+  // Generar triángulo perfecto con puntas afiladas
+  return generarTrianguloPerfecto(vertices, 120); // 120 puntos por lado para máxima suavidad
+})();
 
-export const modeloEstrella: [number, number][] = [
-  ...interpolarLinea([490, 220], [520, 340], 10),
-  ...interpolarLinea([520, 340], [640, 340], 10),
-  ...interpolarLinea([640, 340], [540, 410], 10),
-  ...interpolarLinea([540, 410], [580, 530], 10),
-  ...interpolarLinea([580, 530], [490, 460], 10),
-  ...interpolarLinea([490, 460], [400, 530], 10),
-  ...interpolarLinea([400, 530], [440, 410], 10),
-  ...interpolarLinea([440, 410], [340, 340], 10),
-  ...interpolarLinea([340, 340], [460, 340], 10),
-  ...interpolarLinea([460, 340], [490, 220], 10),
-];
+export const modeloEstrella: [number, number][] = (() => {
+  // Definir los vértices de la estrella (puntas afiladas)
+  const vertices: [number, number][] = [
+    [490, 220], // Punta superior
+    [520, 340], // Punto interno superior derecho
+    [640, 340], // Punta derecha
+    [540, 410], // Punto interno inferior derecho
+    [580, 530], // Punta inferior derecha
+    [490, 460], // Centro inferior
+    [400, 530], // Punta inferior izquierda
+    [440, 410], // Punto interno inferior izquierdo
+    [340, 340], // Punta izquierda
+    [460, 340]  // Punto interno superior izquierdo
+  ];
+  
+  // Generar estrella perfecta con puntas afiladas
+  return generarEstrellaPerfecta(vertices, 50); // 50 puntos por lado para máxima suavidad
+})();
 
-export const modeloFlecha: [number, number][] = [
-  ...interpolarLinea([490, 200], [630, 400], 30),
-  ...interpolarLinea([630, 400], [560, 400], 10),
-  ...interpolarLinea([560, 400], [560, 580], 30),
-  ...interpolarLinea([420, 580], [420, 400], 30),
-  ...interpolarLinea([420, 400], [350, 400], 10),
-  ...interpolarLinea([350, 400], [490, 200], 30),
-];
+export const modeloFlecha: [number, number][] = (() => {
+  // Definir los vértices de la flecha para esquinas perfectas
+  const vertices: [number, number][] = [
+    [490, 200], // Punta superior
+    [630, 400], // Esquina superior derecha
+    [560, 400], // Base derecha
+    [560, 580], // Esquina inferior derecha
+    [420, 580], // Esquina inferior izquierda
+    [420, 400], // Base izquierda
+    [350, 400]  // Esquina superior izquierda
+  ];
+  
+  // Generar flecha con esquinas perfectas
+  const coordenadas: [number, number][] = [];
+  
+  // Conectar vértices con líneas suaves pero preservando esquinas
+  for (let i = 0; i < vertices.length; i++) {
+    const v1 = vertices[i];
+    const v2 = vertices[(i + 1) % vertices.length];
+    
+    // Incluir el vértice inicial
+    coordenadas.push(v1);
+    
+    // Interpolar entre vértices
+    const puntos = i % 2 === 0 ? 100 : 30; // Más puntos para lados largos, menos para bases
+    for (let j = 1; j < puntos; j++) {
+      const t = j / puntos;
+      const x = v1[0] + (v2[0] - v1[0]) * t;
+      const y = v1[1] + (v2[1] - v1[1]) * t;
+      coordenadas.push([x, y]);
+    }
+  }
+  
+  // Aplicar suavizado que preserva esquinas
+  return suavizarCoordenadas(coordenadas, 4, 2, true); // Preservar esquinas
+})();
 
-export const modeloPacman: [number, number][] = [
-  [295, 8], [284, 12], [271, 13], [259, 14], [247, 17], [236, 21], [225, 24],
-  [214, 28], [203, 32], [192, 37], [183, 42], [173, 48], [162, 54], [153, 61],
-  [142, 69], [132, 76], [125, 83], [117, 92], [108, 100], [102, 109], [94, 118],
-  [86, 129], [80, 139], [75, 148], [69, 158], [64, 170], [59, 181], [55, 193],
-  [51, 204], [48, 216], [45, 227], [43, 240], [42, 252], [41, 265], [40, 279],
-  [39, 292], [41, 304], [41, 318], [43, 331], [45, 342], [48, 355], [51, 367],
-  [54, 379], [58, 391], [63, 402], [68, 413], [72, 424], [78, 433], [84, 443],
-  [91, 452], [99, 462], [107, 472], [115, 480], [123, 489], [132, 497], [142, 505],
-  [151, 513], [161, 519], [172, 526], [182, 532], [193, 538], [204, 543], [215, 547],
-  [227, 551], [239, 556], [251, 559], [262, 562], [274, 564], [287, 565], [300, 566],
-  [313, 566], [327, 566], [340, 566], [353, 564], [365, 562], [378, 560], [390, 557],
-  [401, 553], [413, 549], [425, 545], [435, 539], [445, 534], [456, 528], [466, 522],
-  [477, 515], [486, 508], [496, 501], [504, 493], [513, 484], [522, 475], [531, 465],
-  [538, 456], [545, 446], [550, 436], [546, 424], [536, 418], [526, 412], [516, 406],
-  [506, 399], [496, 392], [487, 386], [477, 380], [467, 372], [458, 366], [447, 361],
-  [438, 354], [427, 347], [417, 342], [407, 335], [396, 327], [388, 321], [377, 315],
-  [367, 309], [357, 302], [349, 295], [349, 282], [360, 276], [370, 269], [380, 262],
-  [390, 257], [399, 250], [409, 243], [419, 237], [430, 230], [441, 223], [451, 215],
-  [461, 208], [471, 202], [481, 197], [491, 190], [501, 183], [512, 176], [521, 169],
-  [531, 163], [541, 156], [550, 148], [548, 135], [542, 125], [536, 116], [526, 106],
-  [516, 96], [508, 88], [499, 79], [489, 71], [479, 64], [470, 56], [459, 50],
-  [449, 44], [439, 38], [428, 34], [417, 29], [405, 25], [395, 21], [382, 17],
-  [370, 15], [358, 14], [346, 11], [333, 10], [321, 10], [308, 9], [295, 8]
-];
+export const modeloPacman: [number, number][] = (() => {
+  const cx = 490, cy = 400, r = 140;
+  const mouthAngleDeg = 42;     // apertura de la boca
+  const rotDeg = 0;             // 0 mira a la derecha
+  const rot = rotDeg * Math.PI / 180;
+  const half = (mouthAngleDeg / 2) * Math.PI / 180;
+
+  // Extremos EXACTOS de la boca sobre el círculo
+  const mouthTop: [number, number] =
+    [cx + r * Math.cos(rot + half),      cy + r * Math.sin(rot + half)];
+  const mouthBottom: [number, number] =
+    [cx + r * Math.cos(rot - half + 2*Math.PI), cy + r * Math.sin(rot - half + 2*Math.PI)];
+
+  // Arco visible (sin cuña). Sin suavizado posterior.
+  const start = rot + half;
+  const end   = rot - half + 2 * Math.PI; // wrap 0..2π
+  const samplesArc = 720;                  // 0.5° por punto → muy liso
+  const arco: [number, number][] = [];
+  for (let i = 0; i <= samplesArc; i++) {
+    const t = start + (i / samplesArc) * (end - start);
+    arco.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+  }
+  // anclar extremos del arco a la boca exacta
+  arco[0] = mouthTop;
+  arco[arco.length - 1] = mouthBottom;
+
+  // VERSIÓN ULTRA-ESTRICTA: Bordes de la boca con MÚLTIPLES puntos colineales
+  // para forzar líneas perfectamente rectas
+  const puntosBordeInferior: [number, number][] = [];
+  const puntosBordeSuperior: [number, number][] = [];
+  
+  // 20 puntos colineales para el borde inferior (bottom -> centro)
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const x = mouthBottom[0] + ([cx, cy][0] - mouthBottom[0]) * t;
+    const y = mouthBottom[1] + ([cx, cy][1] - mouthBottom[1]) * t;
+    puntosBordeInferior.push([x, y]);
+  }
+  
+  // 20 puntos colineales para el borde superior (centro -> top)
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const x = [cx, cy][0] + (mouthTop[0] - [cx, cy][0]) * t;
+    const y = [cx, cy][1] + (mouthTop[1] - [cx, cy][1]) * t;
+    puntosBordeSuperior.push([x, y]);
+  }
+
+  // Ensamblado final (IMPORTANTE: no aplicar suavizado al resultado)
+  return [
+    mouthTop,
+    ...arco.slice(1),                    // arco del círculo
+    ...puntosBordeInferior.slice(1),     // recta bottom -> centro (20 puntos colineales)
+    ...puntosBordeSuperior.slice(1),     // recta centro -> top (20 puntos colineales)
+  ];
+})();
 
 
-export const modeloInfinito: [number, number][] = [
+export const modeloInfinito: [number, number][] = (() => {
+  // Coordenadas originales del infinito
+  const coordenadasOriginales: [number, number][] = [
   [490, 400], [495, 403], [501, 407], [507, 411], [513, 414], [519, 418], [525, 421],
   [530, 425], [536, 428], [541, 430], [547, 433], [552, 436], [557, 438], [562, 440],
   [567, 441], [572, 442], [577, 443], [581, 444], [586, 444], [590, 444], [594, 444],
@@ -132,7 +374,13 @@ export const modeloInfinito: [number, number][] = [
   [478, 392], [484, 396], [489, 400]
 ];
 
-export const modeloArbol: [number, number][] = [
+  // Suavizado ligero para mantener la forma del infinito
+  return suavizarCoordenadas(coordenadasOriginales, 2);
+})();
+
+export const modeloArbol: [number, number][] = (() => {
+  // Coordenadas originales del árbol
+  const coordenadasOriginales: [number, number][] = [
   [446, 599], [457, 599], [469, 599], [481, 599], [493, 599], [505, 599], [517, 599],
   [529, 599], [535, 593], [534, 582], [532, 570], [531, 558], [530, 546], [529, 534],
   [527, 523], [526, 511], [525, 499], [535, 498], [547, 498], [559, 498], [571, 498],
@@ -152,10 +400,16 @@ export const modeloArbol: [number, number][] = [
   [456, 504], [455, 516], [453, 528], [452, 539], [451, 551], [449, 563], [448, 575],
   [447, 587]
 ];
+  
+  // Suavizado ligero para mantener la forma del árbol
+  return suavizarCoordenadas(coordenadasOriginales, 2);
+})();
 
 
 
-export const modeloNube: [number, number][] = [
+export const modeloNube: [number, number][] = (() => {
+  // Coordenadas originales de la nube
+  const coordenadasOriginales: [number, number][] = [
   [231, 395], [235, 385], [240, 375], [245, 364], [252, 356], [260, 348], [268, 340],
   [278, 334], [289, 331], [300, 328], [310, 325], [321, 323], [333, 325], [344, 327],
   [355, 328], [364, 326], [369, 316], [374, 305], [378, 295], [385, 286], [392, 277],
@@ -175,6 +429,10 @@ export const modeloNube: [number, number][] = [
   [249, 481], [242, 473], [238, 462], [234, 451], [230, 441], [229, 430], [229, 418],
   [230, 407]
 ];
+  
+  // Suavizado ligero para mantener la forma de la nube
+  return suavizarCoordenadas(coordenadasOriginales, 2);
+})();
 
 
 
