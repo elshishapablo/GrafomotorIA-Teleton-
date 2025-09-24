@@ -25,14 +25,15 @@ const EmptyStar = () => (
   </svg>
 );
 
-// 👇 **LÓGICA CORREGIDA PARA CALCULAR LAS ESTRELLAS**
+// 👇 **NUEVA ESCALA COMPRENSIVA - MÍNIMO 2 ESTRELLAS SI HAY ESFUERZO**
 const getStarCount = (percentage: number): number => {
-  if (percentage < 20) return 0;
-  if (percentage < 40) return 1;
-  if (percentage < 60) return 2;
-  if (percentage < 80) return 3;
-  if (percentage < 95) return 4;
-  return 5;
+  // Nueva escala comprensiva implementada en el backend
+  if (percentage >= 90) return 5; // ⭐⭐⭐⭐⭐ Excelente
+  if (percentage >= 80) return 4; // ⭐⭐⭐⭐ Muy bueno
+  if (percentage >= 70) return 3; // ⭐⭐⭐ Bueno
+  if (percentage >= 60) return 2; // ⭐⭐ Aceptable
+  if (percentage >= 40) return 1; // ⭐ Básico (mínimo si hay esfuerzo)
+  return 0; // Sin estrellas (solo si NO hay esfuerzo)
 };
 
 const Stars: React.FC<StarsProps> = ({ porcentaje = 0 }) => {

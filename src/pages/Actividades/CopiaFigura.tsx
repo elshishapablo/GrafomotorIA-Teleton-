@@ -12,7 +12,8 @@ import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
 import IconoIA from '../../components/IconoIA';
-import { evaluarTrazadoAmigable, evaluarTrazadoMedico } from '../../utils/evaluacionMejorada';
+import { evaluarTrazadoAmigableSimple, evaluarTrazadoMedicoSimple } from '../../utils/evaluacionSimple';
+import AnalisisChatGPT from '../../components/AnalisisChatGPT';
 import './CopiaFigura.css';
 
 // 🎯 Diccionario de IDs reales por figura
@@ -46,6 +47,7 @@ const CopiaFigura: React.FC = () => {
   const [, setPuntuacionIA] = useState<number | null>(null);
   const [mostrarResumenIA, setMostrarResumenIA] = useState(false);
   const [puntuacionesUsuario, setPuntuacionesUsuario] = useState<number[]>([]); // Para el resumen IA
+  const [analisisChatGPT, setAnalisisChatGPT] = useState<any>(null);
 
   const figurasSinSuavizado = ['cuadrado', 'triangulo', 'estrella', 'flecha'];
   const suavizar = !figurasSinSuavizado.includes(figura || '');
@@ -65,7 +67,8 @@ const CopiaFigura: React.FC = () => {
     }
   }, [modelo]);
 
-  useEffect(() => {
+  // Función async separada para evaluar coordenadas
+  const evaluarCoordenadas = async () => {
     if (coords.length > 20 && modeloTransformado.length > 0) {
       // Filtrar coordenadas del área de dibujo correcta
       const coordsFiltradas = filtrarCoordenadasAreaDibujo(coords, posicionFigura);
@@ -82,7 +85,7 @@ const CopiaFigura: React.FC = () => {
       });
       
       if (coordsEscaladas.length > 10) {
-        calcularPrecision(coordsEscaladas, modeloTransformado);
+        await calcularPrecision(coordsEscaladas, modeloTransformado);
       } else {
         console.log('⚠️ No hay suficientes coordenadas escaladas para evaluar');
         setPuntuacion(null);
@@ -90,6 +93,10 @@ const CopiaFigura: React.FC = () => {
     } else {
       setPuntuacion(null);
     }
+  };
+
+  useEffect(() => {
+    evaluarCoordenadas();
   }, [coords, modeloTransformado, posicionFigura]);
 
   // Función para filtrar coordenadas del área de dibujo correcta
@@ -392,25 +399,90 @@ const CopiaFigura: React.FC = () => {
     return finalScore;
   };
 
-  const calcularPrecision = (
+  const calcularPrecision = async (
     usuario: { x: number; y: number }[],
     modelo: { x: number; y: number }[]
   ) => {
-    // 👇 **USAR EL NUEVO SISTEMA DE EVALUACIÓN MEJORADO**
-    const puntuacionAmigable = evaluarTrazadoAmigable(usuario, modelo);
-    const puntuacionMedica = evaluarTrazadoMedico(usuario, modelo);
-    
-    // 👇 **MOSTRAR AL NIÑO LA EVALUACIÓN AMIGABLE**
-    setPuntuacion(puntuacionAmigable);
-    setPrecisiones(prev => [...prev, puntuacionMedica]); // Guardar la médica para BD
-    setPuntuacionesUsuario(prev => [...prev, puntuacionAmigable]); // Guardar la amigable para resumen IA
-    
-    console.log('🎯 EVALUACIÓN MEJORADA CopiaFigura:', {
-      'Para el niño (estrellas)': puntuacionAmigable,
-      'Para el terapeuta (datos)': puntuacionMedica,
-      'Diferencia': puntuacionAmigable - puntuacionMedica,
-      'Sistema': 'Nuevo algoritmo dinámico'
-    });
+    try {
+      // 👇 **USAR CHATGPT PARA EVALUACIÓN COMPRENSIVA**
+      console.log('🤖 Enviando evaluación a ChatGPT...');
+      
+      const respuesta = await fetch('/api/evaluaciones/crearevaluaciones', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: JSON.stringify({
+          fecha: new Date().toISOString(),
+          tipo_escala: 'Escala_de_motricidad_fina',
+          coordenadasUsuario: usuario,
+          coordenadasModelo: modelo,
+          figuraEsperada: figura,
+          usarChatGPT: true, // NUEVO: Usar ChatGPT
+          contexto: {
+            paciente: 'Paciente actual',
+            sesion: 'Sesión actual',
+            nivel: 'básico'
+          },
+          id_paciente: 'ID_PACIENTE', // Reemplazar con ID real
+          id_ejercicio: 'ID_EJERCICIO' // Reemplazar con ID real
+        })
+      });
+
+      if (respuesta.ok) {
+        const evaluacion = await respuesta.json();
+        
+        // 👇 **USAR PUNTUACIÓN COMPRENSIVA DE CHATGPT**
+        const puntuacionChatGPT = evaluacion.resultado?.puntuacion_chatgpt || evaluacion.puntaje;
+        const analisisChatGPT = evaluacion.resultado?.analisis_chatgpt || 'Análisis con ChatGPT';
+        
+        // 👇 **MOSTRAR AL NIÑO LA EVALUACIÓN COMPRENSIVA**
+        setPuntuacion(puntuacionChatGPT);
+        setPrecisiones(prev => [...prev, puntuacionChatGPT]);
+        setPuntuacionesUsuario(prev => [...prev, puntuacionChatGPT]);
+        
+        // 👇 **GUARDAR ANÁLISIS COMPLETO DE CHATGPT**
+        setAnalisisChatGPT({
+          puntuacion: puntuacionChatGPT,
+          analisis: analisisChatGPT,
+          formaDetectada: evaluacion.resultado?.forma_detectada || figura,
+          precision: evaluacion.resultado?.precision || 0.5,
+          cobertura: evaluacion.resultado?.cobertura || 0.5,
+          sugerencias: evaluacion.resultado?.sugerencias_chatgpt || [],
+          errores: evaluacion.resultado?.detalles?.errores || [],
+          fortalezas: evaluacion.resultado?.detalles?.fortalezas || []
+        });
+        
+        console.log('🎯 EVALUACIÓN CON CHATGPT CopiaFigura:', {
+          'Figura esperada': figura,
+          'Puntuación ChatGPT': puntuacionChatGPT,
+          'Análisis': analisisChatGPT,
+          'Método': 'ChatGPT comprensivo'
+        });
+        
+      } else {
+        // 👇 **FALLBACK AL SISTEMA TRADICIONAL SI CHATGPT FALLA**
+        console.log('⚠️ ChatGPT no disponible, usando sistema tradicional');
+        const puntuacionAmigable = evaluarTrazadoAmigableSimple(usuario, modelo, figura);
+        const puntuacionMedica = evaluarTrazadoMedicoSimple(usuario, modelo, figura);
+        
+        setPuntuacion(puntuacionAmigable);
+        setPrecisiones(prev => [...prev, puntuacionMedica]);
+        setPuntuacionesUsuario(prev => [...prev, puntuacionAmigable]);
+      }
+      
+    } catch (error) {
+      console.error('❌ Error en evaluación con ChatGPT:', error);
+      
+      // 👇 **FALLBACK AL SISTEMA TRADICIONAL EN CASO DE ERROR**
+      const puntuacionAmigable = evaluarTrazadoAmigableSimple(usuario, modelo, figura);
+      const puntuacionMedica = evaluarTrazadoMedicoSimple(usuario, modelo, figura);
+      
+      setPuntuacion(puntuacionAmigable);
+      setPrecisiones(prev => [...prev, puntuacionMedica]);
+      setPuntuacionesUsuario(prev => [...prev, puntuacionAmigable]);
+    }
   };
 
   const guardarCoordenadas = async (imagen: { x: number; y: number }[]) => {
@@ -604,6 +676,20 @@ const CopiaFigura: React.FC = () => {
           <Stars porcentaje={puntuacion} />
           <div className="resultado-mensaje">{getMensaje(puntuacion)}</div>
         </div>
+      )}
+
+      {/* 👇 ANÁLISIS DETALLADO DE CHATGPT */}
+      {analisisChatGPT && (
+        <AnalisisChatGPT
+          puntuacion={analisisChatGPT.puntuacion}
+          analisis={analisisChatGPT.analisis}
+          formaDetectada={analisisChatGPT.formaDetectada}
+          precision={analisisChatGPT.precision}
+          cobertura={analisisChatGPT.cobertura}
+          sugerencias={analisisChatGPT.sugerencias}
+          errores={analisisChatGPT.errores}
+          fortalezas={analisisChatGPT.fortalezas}
+        />
       )}
 
 
