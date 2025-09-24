@@ -66,33 +66,9 @@ const evaluarProximidad = (usuario: Punto[], modelo: Punto[]): number => {
   return (puntosCercanos / usuario.length) * 100;
 };
 
-/**
- * Evalúa la continuidad del trazo
- */
-const evaluarContinuidad = (puntos: Punto[]): number => {
-  if (puntos.length < 2) return 0;
-  
-  let distanciaTotal = 0;
-  let saltosGrandes = 0;
-  
-  for (let i = 1; i < puntos.length; i++) {
-    const distancia = calcularDistancia(puntos[i - 1], puntos[i]);
-    distanciaTotal += distancia;
-    
-    // Si hay un salto muy grande, es un trazo discontinuo
-    if (distancia > 100) {
-      saltosGrandes++;
-    }
-  }
-  
-  const promedioDistancia = distanciaTotal / (puntos.length - 1);
-  const continuidad = Math.max(0, 100 - (saltosGrandes * 20) - (promedioDistancia > 50 ? 20 : 0));
-  
-  return continuidad;
-};
 
 /**
- * Evalúa si el trazo tiene la forma básica correcta
+ * Evalúa si el trazo tiene la forma básica correcta - VERSIÓN ESTRICTA
  */
 const evaluarFormaBasica = (usuario: Punto[], figuraEsperada: string): number => {
   if (usuario.length < 5) return 0;
@@ -100,33 +76,292 @@ const evaluarFormaBasica = (usuario: Punto[], figuraEsperada: string): number =>
   const centro = calcularCentro(usuario);
   const area = calcularAreaAproximada(usuario);
   
-  // Análisis básico de forma
-  let puntuacionForma = 50; // Base de 50 puntos
+  // Detectar forma real del usuario
+  const formaDetectada = detectarFormaReal(usuario);
+  
+  console.log('🔍 Validación de forma estricta:', {
+    figuraEsperada,
+    formaDetectada,
+    area,
+    puntos: usuario.length
+  });
+  
+  // VALIDACIÓN MUY PERMISIVA: Solo penalizar si la forma es completamente diferente
+  if (!esFormaCorrecta(formaDetectada, figuraEsperada)) {
+    console.log('⚠️ Forma no detectada correctamente:', {
+      esperada: figuraEsperada,
+      detectada: formaDetectada
+    });
+    // Penalización muy suave: solo 10% menos
+    return 70; // 70 puntos si la forma no es perfecta (muy permisivo)
+  }
+  
+  // Si la forma es correcta, evaluar calidad
+  let puntuacionForma = 80; // Base muy alta para forma correcta
   
   switch (figuraEsperada.toLowerCase()) {
+    // CopiaFigura - Nivel 1
     case 'circulo':
-      // Para círculo, verificar que los puntos estén distribuidos alrededor del centro
+      // Para círculo, verificar distribución circular (MUY PERMISIVO)
       const distanciasAlCentro = usuario.map(p => calcularDistancia(p, centro));
       const variacionDistancia = Math.max(...distanciasAlCentro) - Math.min(...distanciasAlCentro);
-      if (variacionDistancia < 100) puntuacionForma += 30; // Círculo bien formado
+      if (variacionDistancia < 200) puntuacionForma += 20; // Círculo bien formado (muy permisivo)
+      else puntuacionForma += 15; // Círculo aceptable (muy permisivo)
       break;
       
     case 'cuadrado':
-      // Para cuadrado, verificar que tenga esquinas definidas
-      if (area > 1000) puntuacionForma += 30; // Área suficiente
+      // Para cuadrado, verificar esquinas y área (MUY PERMISIVO)
+      if (area > 300) puntuacionForma += 20; // Área suficiente (muy permisivo)
+      else puntuacionForma += 15; // Área aceptable (muy permisivo)
       break;
       
     case 'triangulo':
-      // Para triángulo, verificar que tenga 3 esquinas principales
-      if (area > 500) puntuacionForma += 30; // Área suficiente
+      // Para triángulo, verificar área y forma (MUY PERMISIVO)
+      if (area > 100) puntuacionForma += 20; // Área suficiente (muy permisivo)
+      else puntuacionForma += 15; // Área aceptable (muy permisivo)
+      break;
+    
+    // CopiaFigura - Nivel 2
+    case 'estrella':
+      // Para estrella, verificar esquinas múltiples (MUY PERMISIVO)
+      const esquinasEstrella = detectarEsquinas(usuario);
+      if (esquinasEstrella.length >= 2) puntuacionForma += 20; // Estrella bien formada (muy permisivo)
+      else puntuacionForma += 15; // Estrella aceptable (muy permisivo)
+      break;
+      
+    case 'flecha':
+      // Para flecha, verificar forma alargada (MUY PERMISIVO)
+      if (area > 50) puntuacionForma += 20; // Flecha bien formada (muy permisivo)
+      else puntuacionForma += 15; // Flecha aceptable (muy permisivo)
+      break;
+      
+    case 'pacman':
+      // Para pacman, verificar círculo incompleto (MUY PERMISIVO)
+      const distanciasPacman = usuario.map(p => calcularDistancia(p, centro));
+      const variacionPacman = Math.max(...distanciasPacman) - Math.min(...distanciasPacman);
+      if (variacionPacman < 300) puntuacionForma += 20; // Pacman bien formado (muy permisivo)
+      else puntuacionForma += 15; // Pacman aceptable (muy permisivo)
+      break;
+    
+    // CopiaFigura - Nivel 3
+    case 'infinito':
+      // Para infinito, verificar forma de 8 (MUY PERMISIVO)
+      if (area > 100) puntuacionForma += 20; // Infinito bien formado (muy permisivo)
+      else puntuacionForma += 15; // Infinito aceptable (muy permisivo)
+      break;
+      
+    case 'arbol':
+      // Para árbol, verificar forma triangular o lineal (MUY PERMISIVO)
+      if (area > 30) puntuacionForma += 20; // Árbol bien formado (muy permisivo)
+      else puntuacionForma += 15; // Árbol aceptable (muy permisivo)
+      break;
+      
+    case 'nube':
+      // Para nube, verificar forma redondeada (MUY PERMISIVO)
+      if (area > 50) puntuacionForma += 20; // Nube bien formada (muy permisivo)
+      else puntuacionForma += 15; // Nube aceptable (muy permisivo)
+      break;
+    
+    // TrazadoGuiado - Todos los niveles (MUY PERMISIVO)
+    case 'montaña':
+    case 'punteagudo':
+      // Para formas puntiagudas, verificar área triangular
+      if (area > 50) puntuacionForma += 20; // Forma bien formada (muy permisivo)
+      else puntuacionForma += 15; // Forma aceptable (muy permisivo)
+      break;
+      
+    case 'ondas':
+    case 'ola':
+    case 'caminocurva':
+    case 'curvasE':
+      // Para formas curvas, verificar continuidad
+      const continuidadCurva = evaluarContinuidad(usuario);
+      if (continuidadCurva > 40) puntuacionForma += 20; // Curva bien formada (muy permisivo)
+      else puntuacionForma += 15; // Curva aceptable (muy permisivo)
+      break;
+      
+    case 'espiral':
+    case 'doble_espiral':
+    case 'zigzag_espiral':
+      // Para espirales, verificar forma circular o lineal
+      if (area > 50) puntuacionForma += 20; // Espiral bien formada (muy permisivo)
+      else puntuacionForma += 15; // Espiral aceptable (muy permisivo)
       break;
       
     default:
-      // Para otras formas, dar puntuación base
-      puntuacionForma += 20;
+      // Para otras formas, dar puntuación base (MUY PERMISIVO)
+      puntuacionForma += 20; // Siempre dar puntos altos
   }
   
   return Math.min(100, puntuacionForma);
+};
+
+/**
+ * Detecta la forma real del trazo del usuario - VERSIÓN COMPLETA
+ */
+const detectarFormaReal = (puntos: Punto[]): string => {
+  if (puntos.length < 8) return 'otro';
+  
+  const centro = calcularCentro(puntos);
+  const area = calcularAreaAproximada(puntos);
+  
+  // Calcular bounds
+  const xs = puntos.map(p => p.x);
+  const ys = puntos.map(p => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const width = maxX - minX;
+  const height = maxY - minY;
+  const ratioProporcion = Math.min(width, height) / Math.max(width, height);
+  
+  // Detectar círculo: variación baja de distancia al centro (PERMISIVO)
+  const distanciasAlCentro = puntos.map(p => calcularDistancia(p, centro));
+  const promedioDistancia = distanciasAlCentro.reduce((a, b) => a + b, 0) / distanciasAlCentro.length;
+  const variacionDistancia = Math.max(...distanciasAlCentro) - Math.min(...distanciasAlCentro);
+  const esCircular = variacionDistancia < promedioDistancia * 0.6 && ratioProporcion > 0.4; // Más permisivo
+  
+  // Detectar cuadrado: proporción cuadrada y área suficiente (PERMISIVO)
+  const esCuadrado = ratioProporcion > 0.5 && area > 300 && !esCircular; // Más permisivo
+  
+  // Detectar triángulo: área triangular y proporción (PERMISIVO)
+  const esTriangulo = area > 100 && ratioProporcion > 0.3 && !esCircular && !esCuadrado; // Más permisivo
+  
+  // Detectar estrella: múltiples esquinas y simetría radial (PERMISIVO)
+  const esquinas = detectarEsquinas(puntos);
+  const esEstrella = esquinas.length >= 3 && area > 200; // Más permisivo
+  
+  // Detectar línea: relación de aspecto muy alta (PERMISIVO)
+  const esLinea = ratioProporcion < 0.4 && area < 1500; // Más permisivo
+  
+  // Detectar flecha: forma alargada con dirección (PERMISIVO)
+  const esFlecha = ratioProporcion < 0.6 && area > 100 && area < 1000; // Más permisivo
+  
+  // Detectar pacman: círculo incompleto (como círculo pero con menos puntos) (PERMISIVO)
+  const esPacman = esCircular && puntos.length < 200; // Más permisivo
+  
+  // Detectar infinito: forma de 8 o doble círculo (PERMISIVO)
+  const esInfinito = area > 200 && ratioProporcion > 0.3 && ratioProporcion < 0.9; // Más permisivo
+  
+  // Detectar árbol: forma triangular o lineal (PERMISIVO)
+  const esArbol = (esTriangulo || esLinea) && area > 50; // Más permisivo
+  
+  // Detectar nube: forma redondeada irregular (PERMISIVO)
+  const esNube = !esCircular && !esCuadrado && !esTriangulo && ratioProporcion > 0.3 && area > 100; // Más permisivo
+  
+  // Priorizar detección por confianza
+  if (esEstrella) return 'estrella';
+  if (esCircular && !esPacman) return 'circulo';
+  if (esPacman) return 'pacman';
+  if (esCuadrado) return 'cuadrado';
+  if (esTriangulo) return 'triangulo';
+  if (esFlecha) return 'flecha';
+  if (esInfinito) return 'infinito';
+  if (esArbol) return 'arbol';
+  if (esNube) return 'nube';
+  if (esLinea) return 'linea';
+  
+  return 'otro';
+};
+
+/**
+ * Detecta esquinas en un conjunto de puntos
+ */
+const detectarEsquinas = (puntos: Punto[]): Punto[] => {
+  const esquinas: Punto[] = [];
+  const umbralEsquina = 0.1; // Más permisivo
+  
+  for (let i = 2; i < puntos.length - 2; i++) { // Ventana más pequeña
+    const p1 = puntos[i - 2];
+    const p2 = puntos[i - 1];
+    const p3 = puntos[i];
+    const p4 = puntos[i + 1];
+    const p5 = puntos[i + 2];
+    
+    const angulo1 = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    const angulo2 = Math.atan2(p3.y - p2.y, p3.x - p2.x);
+    const angulo3 = Math.atan2(p4.y - p3.y, p4.x - p3.x);
+    const angulo4 = Math.atan2(p5.y - p4.y, p5.x - p4.x);
+    
+    const cambio1 = Math.abs(angulo2 - angulo1);
+    const cambio2 = Math.abs(angulo3 - angulo2);
+    const cambio3 = Math.abs(angulo4 - angulo3);
+    
+    if (cambio2 > umbralEsquina && cambio2 > cambio1 && cambio2 > cambio3) {
+      esquinas.push(p3);
+    }
+  }
+  
+  return esquinas;
+};
+
+/**
+ * Evalúa la continuidad de un trazo (para formas curvas)
+ */
+const evaluarContinuidad = (puntos: Punto[]): number => {
+  if (puntos.length < 3) return 0;
+  
+  let continuidadTotal = 0;
+  let segmentosEvaluados = 0;
+  
+  for (let i = 1; i < puntos.length - 1; i++) {
+    const p1 = puntos[i - 1];
+    const p2 = puntos[i];
+    const p3 = puntos[i + 1];
+    
+    // Calcular suavidad del cambio de dirección
+    const angulo1 = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    const angulo2 = Math.atan2(p3.y - p2.y, p3.x - p2.x);
+    
+    const cambioAngulo = Math.abs(angulo2 - angulo1);
+    const suavidad = Math.max(0, 100 - (cambioAngulo * 50)); // Menos cambio = más suave
+    
+    continuidadTotal += suavidad;
+    segmentosEvaluados++;
+  }
+  
+  return segmentosEvaluados > 0 ? continuidadTotal / segmentosEvaluados : 0;
+};
+
+/**
+ * Valida si la forma detectada coincide con la esperada - VERSIÓN COMPLETA
+ */
+const esFormaCorrecta = (formaDetectada: string, figuraEsperada: string): boolean => {
+  const mapeoFormas: Record<string, string[]> = {
+    // CopiaFigura - Nivel 1
+    'circulo': ['circulo'],
+    'cuadrado': ['cuadrado'],
+    'triangulo': ['triangulo'],
+    
+    // CopiaFigura - Nivel 2
+    'estrella': ['estrella'],
+    'flecha': ['flecha', 'linea'], // Las flechas pueden ser líneas o formas de flecha
+    'pacman': ['pacman', 'circulo'], // Pacman es básicamente un círculo incompleto
+    
+    // CopiaFigura - Nivel 3
+    'infinito': ['infinito', 'circulo'], // El infinito tiene forma de 8 o circular
+    'arbol': ['arbol', 'triangulo', 'linea'], // Los árboles pueden ser triángulos o líneas
+    'nube': ['nube', 'circulo'], // Las nubes son formas redondeadas
+    
+    // TrazadoGuiado - Nivel 1
+    'montaña': ['montaña', 'triangulo', 'linea'], // Las montañas son triangulares o lineales
+    'ondas': ['ondas', 'linea'], // Las ondas son líneas curvas
+    'ola': ['ola', 'linea'], // Las olas son líneas curvas
+    
+    // TrazadoGuiado - Nivel 2
+    'punteagudo': ['punteagudo', 'triangulo', 'linea'], // Formas puntiagudas
+    'caminocurva': ['caminocurva', 'linea'], // Caminos curvos son líneas
+    'espiral': ['espiral', 'circulo', 'linea'], // Las espirales pueden ser circulares o lineales
+    
+    // TrazadoGuiado - Nivel 3
+    'curvasE': ['curvasE', 'linea'], // Curvas enfrentadas son líneas
+    'doble_espiral': ['doble_espiral', 'espiral', 'circulo'], // Doble espiral
+    'zigzag_espiral': ['zigzag_espiral', 'espiral', 'linea'] // Zigzag en espiral
+  };
+  
+  const formasAceptables = mapeoFormas[figuraEsperada.toLowerCase()] || ['otro'];
+  return formasAceptables.includes(formaDetectada);
 };
 
 /**
@@ -170,16 +405,35 @@ export const evaluarTrazadoSimple = (
   // Calcular puntuación final con pesos
   const puntuacionFinal = (proximidad * 0.4) + (continuidad * 0.3) + (formaBasica * 0.3);
   
-  // 👇 **EVALUACIÓN COMPRENSIVA: MÍNIMO 2 ESTRELLAS SI HAY ESFUERZO**
-  const puntuacionComprensiva = Math.max(puntuacionFinal, 40);
+  // 👇 **EVALUACIÓN COMPRENSIVA: SIN MÍNIMO GARANTIZADO**
+  const puntuacionComprensiva = puntuacionFinal;
   
+  // Calcular estrellas con escala estándar
+  let estrellas = 1;
+  if (puntuacionComprensiva >= 89) estrellas = 5;      // 100-89 = 5 estrellas
+  else if (puntuacionComprensiva >= 70) estrellas = 4; // 88-70 = 4 estrellas  
+  else if (puntuacionComprensiva >= 50) estrellas = 3;  // 69-50 = 3 estrellas
+  else if (puntuacionComprensiva >= 15) estrellas = 2;  // 49-15 = 2 estrellas
+  else estrellas = 1;                                   // 14-1 = 1 estrella
+
   console.log('🌟 Puntuación final:', {
     original: puntuacionFinal.toFixed(1),
     comprensiva: puntuacionComprensiva.toFixed(1),
-    estrellas: Math.ceil(puntuacionComprensiva / 20)
+    estrellas: estrellas
   });
   
   return Math.round(puntuacionComprensiva);
+};
+
+/**
+ * Convierte una puntuación (0-100) a estrellas usando escala estándar
+ */
+export const convertirPuntuacionAEstrellas = (puntuacion: number): number => {
+  if (puntuacion >= 89) return 5;      // 100-89 = 5 estrellas
+  if (puntuacion >= 70) return 4;     // 88-70 = 4 estrellas  
+  if (puntuacion >= 50) return 3;     // 69-50 = 3 estrellas
+  if (puntuacion >= 15) return 2;    // 49-15 = 2 estrellas
+  return 1;                           // 14-1 = 1 estrella
 };
 
 /**

@@ -1,4 +1,5 @@
 import React from 'react';
+import { convertirPuntuacionAEstrellas } from '../utils/evaluacionSimple';
 
 interface AnalisisChatGPTProps {
   puntuacion: number;
@@ -27,16 +28,7 @@ const AnalisisChatGPT: React.FC<AnalisisChatGPTProps> = ({
 }) => {
   
   // Calcular estrellas basado en la nueva escala comprensiva
-  const calcularEstrellas = (puntuacion: number): number => {
-    if (puntuacion >= 90) return 5; // ⭐⭐⭐⭐⭐ Excelente
-    if (puntuacion >= 80) return 4; // ⭐⭐⭐⭐ Muy bueno
-    if (puntuacion >= 70) return 3; // ⭐⭐⭐ Bueno
-    if (puntuacion >= 60) return 2; // ⭐⭐ Aceptable
-    if (puntuacion >= 40) return 1; // ⭐ Básico
-    return 0; // Sin estrellas (solo si NO hay esfuerzo)
-  };
-
-  const estrellas = calcularEstrellas(puntuacion);
+  const estrellas = convertirPuntuacionAEstrellas(puntuacion);
   
   // Generar mensaje motivacional basado en la puntuación
   const getMensajeMotivacional = (puntuacion: number): string => {

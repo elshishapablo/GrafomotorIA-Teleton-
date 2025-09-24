@@ -532,15 +532,15 @@ const CopiaFigura: React.FC = () => {
 
   const getColorClass = (puntaje: number | null) => {
     if (puntaje === null) return '';
-    if (puntaje >= 80) return 'verde';
-    if (puntaje >= 40) return 'amarillo';
-    return 'rojo';
+    if (puntaje >= 80) return 'verde';    // 4-5 estrellas = verde
+    if (puntaje >= 60) return 'amarillo'; // 2-3 estrellas = amarillo
+    return 'rojo';                        // 1 estrella = rojo
   };
 
   const getMensaje = (puntaje: number | null) => {
     if (puntaje === null) return '';
     if (puntaje >= 80) return '¡Excelente!';
-    if (puntaje >= 40) return '¡Muy bien!';
+    if (puntaje >= 60) return '¡Muy bien!';
     return '¡Sigue intentando!';
   };
 

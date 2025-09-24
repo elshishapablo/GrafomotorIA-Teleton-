@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { evaluarTrazadoAmigableSimple, evaluarTrazadoMedicoSimple } from '../utils/evaluacionSimple';
+import { evaluarTrazadoAmigableSimple, evaluarTrazadoMedicoSimple, convertirPuntuacionAEstrellas } from '../utils/evaluacionSimple';
 
 /**
  * Componente para probar la evaluación simple
@@ -42,18 +42,13 @@ const PruebaEvaluacionSimple: React.FC = () => {
       figura,
       puntuacionAmigable,
       puntuacionMedica,
-      estrellasAmigable: Math.ceil(puntuacionAmigable / 20),
-      estrellasMedica: Math.ceil(puntuacionMedica / 20)
+      estrellasAmigable: convertirPuntuacionAEstrellas(puntuacionAmigable),
+      estrellasMedica: convertirPuntuacionAEstrellas(puntuacionMedica)
     });
   };
 
   const calcularEstrellas = (puntuacion: number): number => {
-    if (puntuacion >= 90) return 5;
-    if (puntuacion >= 80) return 4;
-    if (puntuacion >= 70) return 3;
-    if (puntuacion >= 60) return 2;
-    if (puntuacion >= 40) return 1;
-    return 0;
+    return convertirPuntuacionAEstrellas(puntuacion);
   };
 
   return (

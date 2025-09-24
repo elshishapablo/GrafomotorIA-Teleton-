@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { evaluarTrazadoAmigable, evaluarTrazadoMedico } from '../utils/evaluacionMejorada';
+import { convertirPuntuacionAEstrellas } from '../utils/evaluacionSimple';
 
 /**
  * Componente para probar la evaluación mejorada
@@ -35,8 +36,8 @@ const PruebaEvaluacionMejorada: React.FC = () => {
       figura,
       puntuacionAmigable,
       puntuacionMedica,
-      estrellasAmigable: Math.ceil(puntuacionAmigable / 20),
-      estrellasMedica: Math.ceil(puntuacionMedica / 20)
+      estrellasAmigable: convertirPuntuacionAEstrellas(puntuacionAmigable),
+      estrellasMedica: convertirPuntuacionAEstrellas(puntuacionMedica)
     });
   };
 

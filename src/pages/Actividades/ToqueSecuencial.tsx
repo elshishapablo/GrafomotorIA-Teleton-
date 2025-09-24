@@ -212,8 +212,8 @@ const ToqueSecuencial: React.FC = () => {
               //const porcentaje = porcentajeNum.toFixed(1);
 
               let color = 'rojo';
-              if (porcentajeNum >= 80) color = 'verde';
-              else if (porcentajeNum >= 50) color = 'amarillo';
+              if (porcentajeNum >= 80) color = 'verde';    // 4-5 estrellas = verde
+              else if (porcentajeNum >= 60) color = 'amarillo'; // 2-3 estrellas = amarillo
 
               return (
                 <div className="resumen-juego">

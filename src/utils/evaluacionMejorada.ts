@@ -746,9 +746,9 @@ export const evaluarTrazado = (
       console.log('✅ Forma correcta detectada:', validacionForma.razon);
       factorForma = 1.2; // Bonificación del 20% por forma correcta
     } else {
-      console.log('⚠️ Forma no detectada correctamente:', validacionForma.razon);
-      // Penalización más suave: solo 20% menos en lugar de puntuación muy baja
-      factorForma = 0.8; // Penalización del 20% por forma incorrecta
+      console.log('❌ Forma incorrecta detectada:', validacionForma.razon);
+      // Penalización severa: forma incorrecta = puntuación muy baja
+      factorForma = 0.2; // Penalización del 80% por forma incorrecta
     }
   }
 
