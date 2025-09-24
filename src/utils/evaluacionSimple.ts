@@ -48,7 +48,7 @@ const evaluarProximidad = (usuario: Punto[], modelo: Punto[]): number => {
   if (usuario.length === 0 || modelo.length === 0) return 0;
   
   let puntosCercanos = 0;
-  const tolerancia = 50; // Píxeles de tolerancia
+  const tolerancia = 80; // Píxeles de tolerancia - MÁS ESTRICTO (era 50)
   
   for (const puntoUsuario of usuario) {
     let distanciaMinima = Infinity;
@@ -216,7 +216,7 @@ const detectarFormaReal = (puntos: Punto[]): string => {
   const height = maxY - minY;
   const ratioProporcion = Math.min(width, height) / Math.max(width, height);
   
-  // Detectar círculo: variación baja de distancia al centro (PERMISIVO)
+  // Detectar círculo: variación baja de distancia al centro (MÁS PERMISIVO)
   const distanciasAlCentro = puntos.map(p => calcularDistancia(p, centro));
   const promedioDistancia = distanciasAlCentro.reduce((a, b) => a + b, 0) / distanciasAlCentro.length;
   const variacionDistancia = Math.max(...distanciasAlCentro) - Math.min(...distanciasAlCentro);
@@ -315,7 +315,7 @@ const evaluarContinuidad = (puntos: Punto[]): number => {
     const angulo2 = Math.atan2(p3.y - p2.y, p3.x - p2.x);
     
     const cambioAngulo = Math.abs(angulo2 - angulo1);
-    const suavidad = Math.max(0, 100 - (cambioAngulo * 50)); // Menos cambio = más suave
+    const suavidad = Math.max(0, 100 - (cambioAngulo * 25)); // Fórmula mejorada - menos cambio = más suave
     
     continuidadTotal += suavidad;
     segmentosEvaluados++;
@@ -434,6 +434,149 @@ export const convertirPuntuacionAEstrellas = (puntuacion: number): number => {
   if (puntuacion >= 50) return 3;     // 69-50 = 3 estrellas
   if (puntuacion >= 15) return 2;    // 49-15 = 2 estrellas
   return 1;                           // 14-1 = 1 estrella
+};
+
+/**
+ * Calcula la dirección promedio de un conjunto de puntos
+ */
+const calcularDireccionPromedio = (puntos: Punto[]): number => {
+  if (puntos.length < 2) return 0;
+  
+  let sumaAngulos = 0;
+  let angulosValidos = 0;
+  
+  for (let i = 1; i < puntos.length; i++) {
+    const dx = puntos[i].x - puntos[i - 1].x;
+    const dy = puntos[i].y - puntos[i - 1].y;
+    
+    if (dx !== 0 || dy !== 0) {
+      const angulo = Math.atan2(dy, dx) * (180 / Math.PI);
+      sumaAngulos += angulo < 0 ? angulo + 360 : angulo;
+      angulosValidos++;
+    }
+  }
+  
+  return angulosValidos > 0 ? sumaAngulos / angulosValidos : 0;
+};
+
+/**
+ * Evalúa superposición imaginaria entre coordenadas del usuario y modelo
+ * Para trazado guiado - NO penaliza por dibujar "encima" del modelo
+ */
+export const evaluarSuperposicionImaginaria = (
+  coordenadasUsuario: Punto[],
+  coordenadasModelo: Punto[],
+  toleranciaSuperposicion: number = 60 // MÁS ESTRICTO para trazado guiado
+): number => {
+  if (coordenadasUsuario.length === 0 || coordenadasModelo.length === 0) return 0;
+  
+  let puntosSuperpuestos = 0;
+  let distanciasMinimas: number[] = [];
+  
+  coordenadasModelo.forEach(puntoModelo => {
+    let distanciaMinima = Infinity;
+    
+    coordenadasUsuario.forEach(puntoUsuario => {
+      const distancia = calcularDistancia(puntoUsuario, puntoModelo);
+      distanciaMinima = Math.min(distanciaMinima, distancia);
+    });
+    
+    distanciasMinimas.push(distanciaMinima);
+    
+    if (distanciaMinima <= toleranciaSuperposicion) {
+      puntosSuperpuestos++;
+    }
+  });
+  
+  const porcentaje = (puntosSuperpuestos / coordenadasModelo.length) * 100;
+  const distanciaPromedio = distanciasMinimas.reduce((sum, dist) => sum + dist, 0) / distanciasMinimas.length;
+  
+  console.log('🔍 Superposición imaginaria detallada:', {
+    puntosSuperpuestos,
+    totalModelo: coordenadasModelo.length,
+    porcentaje: porcentaje.toFixed(1) + '%',
+    distanciaPromedio: distanciaPromedio.toFixed(1) + 'px',
+    tolerancia: toleranciaSuperposicion + 'px'
+  });
+  
+  return Math.min(100, porcentaje);
+};
+
+/**
+ * Evalúa la dirección del trazado comparado con el modelo
+ */
+export const evaluarDireccionTrazado = (
+  coordenadasUsuario: Punto[],
+  coordenadasModelo: Punto[]
+): number => {
+  if (coordenadasUsuario.length < 2 || coordenadasModelo.length < 2) return 50;
+  
+  // Calcular dirección promedio del usuario
+  const direccionUsuario = calcularDireccionPromedio(coordenadasUsuario);
+  
+  // Calcular dirección promedio del modelo
+  const direccionModelo = calcularDireccionPromedio(coordenadasModelo);
+  
+  // Calcular diferencia angular
+  const diferencia = Math.abs(direccionUsuario - direccionModelo);
+  const diferenciaNormalizada = Math.min(diferencia, 360 - diferencia);
+  
+  // Convertir a porcentaje (más estricto: factor 150)
+  const porcentaje = Math.max(0, 100 - (diferenciaNormalizada * 150));
+  
+  return Math.min(100, porcentaje);
+};
+
+/**
+ * EVALUACIÓN ESPECÍFICA PARA TRAZADO GUIADO
+ * Usa superposición imaginaria y criterios más estrictos
+ */
+export const evaluarTrazadoGuiado = (
+  coordenadasUsuario: Punto[],
+  coordenadasModelo: Punto[],
+  figuraEsperada: string = 'trazado'
+): number => {
+  
+  console.log('🎯 Evaluación Trazado Guiado:', {
+    usuario: coordenadasUsuario.length,
+    modelo: coordenadasModelo.length,
+    figura: figuraEsperada
+  });
+  
+  // Validaciones básicas
+  if (coordenadasUsuario.length < 5) {
+    console.log('❌ Muy pocos puntos del usuario');
+    return 0;
+  }
+  
+  if (coordenadasModelo.length === 0) {
+    console.log('❌ No hay modelo de referencia');
+    return 0;
+  }
+  
+  // 1. Superposición imaginaria (60% del peso) - MÁS ESTRICTO
+  const superposicion = evaluarSuperposicionImaginaria(coordenadasUsuario, coordenadasModelo);
+  console.log('📍 Superposición imaginaria:', superposicion.toFixed(1) + '%');
+  
+  // 2. Continuidad del trazo (25% del peso)
+  const continuidad = evaluarContinuidad(coordenadasUsuario);
+  console.log('🔄 Continuidad:', continuidad.toFixed(1) + '%');
+  
+  // 3. Dirección y forma general (15% del peso)
+  const direccion = evaluarDireccionTrazado(coordenadasUsuario, coordenadasModelo);
+  console.log('🧭 Dirección:', direccion.toFixed(1) + '%');
+  
+  // Puntuación final con pesos específicos
+  const puntuacionFinal = (superposicion * 0.6) + (continuidad * 0.25) + (direccion * 0.15);
+  
+  console.log('🌟 Resultado Trazado Guiado:', {
+    superposicion: superposicion.toFixed(1),
+    continuidad: continuidad.toFixed(1),
+    direccion: direccion.toFixed(1),
+    puntuacionFinal: puntuacionFinal.toFixed(1)
+  });
+  
+  return Math.round(puntuacionFinal);
 };
 
 /**

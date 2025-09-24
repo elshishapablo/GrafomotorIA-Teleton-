@@ -64,6 +64,11 @@
   transform: translateX(-50%);
 }
 
+.doble-pizarra-container[data-posicion-figura="izquierda"] .etiqueta-dibujo {
+  left: 25%;
+  transform: translateX(-50%);
+}
+
 /* Responsive para tablets */
 @media (max-width: 768px) {
   .doble-pizarra-container::after,

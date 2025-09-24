@@ -13,6 +13,7 @@ import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
 import IconoIA from '../../components/IconoIA';
 import { evaluarTrazadoAmigableSimple, evaluarTrazadoMedicoSimple } from '../../utils/evaluacionSimple';
+import { ModalActualizacion } from '../../components/ModalActualizacion';
 import AnalisisChatGPT from '../../components/AnalisisChatGPT';
 import './CopiaFigura.css';
 
@@ -48,6 +49,7 @@ const CopiaFigura: React.FC = () => {
   const [mostrarResumenIA, setMostrarResumenIA] = useState(false);
   const [puntuacionesUsuario, setPuntuacionesUsuario] = useState<number[]>([]); // Para el resumen IA
   const [analisisChatGPT, setAnalisisChatGPT] = useState<any>(null);
+  const [mostrarModalActualizacion, setMostrarModalActualizacion] = useState(false);
 
   const figurasSinSuavizado = ['cuadrado', 'triangulo', 'estrella', 'flecha'];
   const suavizar = !figurasSinSuavizado.includes(figura || '');
@@ -66,6 +68,29 @@ const CopiaFigura: React.FC = () => {
       alert('❌ Modelo no encontrado');
     }
   }, [modelo]);
+
+  // Nueva función para manejo inteligente del cambio de posición
+  const manejarCambioPosicionFigura = (nuevaPosicion: 'izquierda' | 'derecha') => {
+    console.log('🔄 CopiaFigura - Cambio de posición:', {
+      posicionActual: posicionFigura,
+      nuevaPosicion: nuevaPosicion
+    });
+    
+    // Si es derecha, el área de dibujo va a la izquierda - mostrar modal
+    if (nuevaPosicion === 'derecha') {
+      console.log('🚀 CopiaFigura - Mostrando modal de mantenimiento - área de dibujo a la izquierda');
+      setMostrarModalActualizacion(true);
+      console.log('✅ Modal establecido a true - posición NO cambiada');
+      return; // NO cambiar la posición
+    }
+    
+    // Solo cambiar posición si es izquierda (área de dibujo a la derecha)
+    setPosicionFigura(nuevaPosicion);
+    
+    console.log('🔄 CopiaFigura - Cambio completado para izquierda:', {
+      nuevaPosicion
+    });
+  };
 
   // Función async separada para evaluar coordenadas
   const evaluarCoordenadas = async () => {
@@ -580,7 +605,7 @@ const CopiaFigura: React.FC = () => {
         }}
         onVolverSeleccion={() => navigate('/figuras')}
         onCambiarAncho={setGrosorLinea}
-        onCambiarPosicionFigura={setPosicionFigura}
+        onCambiarPosicionFigura={manejarCambioPosicionFigura}
         posicionFigura={posicionFigura}
         mostrarOpcionPosicion={true}
       />
@@ -613,6 +638,7 @@ const CopiaFigura: React.FC = () => {
         cerrarTrazo={true}
         suavizarModelo={suavizar}
         posicionFigura={posicionFigura}
+        cambiarPosicionFigura={manejarCambioPosicionFigura}
       />
 
       {/* Botón Siguiente arriba a la derecha */}
@@ -719,6 +745,14 @@ const CopiaFigura: React.FC = () => {
           }}
         />
       )}
+
+      {/* Modal de actualización futura */}
+      <ModalActualizacion
+        isOpen={mostrarModalActualizacion}
+        onClose={() => setMostrarModalActualizacion(false)}
+        titulo="Área de Dibujo a la Izquierda"
+        mensaje="La funcionalidad de evaluación cuando el área de dibujo está a la izquierda será implementada en las siguientes actualizaciones del sistema."
+      />
 
     </div>
   );

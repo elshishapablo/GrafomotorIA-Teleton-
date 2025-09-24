@@ -20,6 +20,7 @@ interface DoblePizarraProps {
   cerrarTrazo?: boolean;
   suavizarModelo?: boolean;
   posicionFigura?: 'izquierda' | 'derecha';
+  cambiarPosicionFigura?: (nuevaPosicion: 'izquierda' | 'derecha') => void;
 }
 
 const DoblePizarra = forwardRef(({
@@ -34,7 +35,8 @@ const DoblePizarra = forwardRef(({
   rellenarModelo = false,
   cerrarTrazo = true,
   suavizarModelo = true,
-  posicionFigura = 'izquierda'
+  posicionFigura = 'izquierda',
+  cambiarPosicionFigura
 }: DoblePizarraProps, ref) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -179,10 +181,20 @@ const DoblePizarra = forwardRef(({
     const pizarraWidth = window.innerWidth / 2;
     const pizarraDibujo = posicionFigura === 'izquierda' ? 'derecha' : 'izquierda';
     
-    if (pizarraDibujo === 'izquierda' && pos.x > pizarraWidth) {
+    // Logs de debug para rastrear permisos de dibujo
+    console.log('🎨 startDrawing:', {
+      posicionFigura,
+      clientX: pos.x,
+      canvasWidth: pizarraWidth,
+      permitido: posicionFigura === 'izquierda' ? pos.x >= pizarraWidth : pos.x < pizarraWidth
+    });
+    
+    if (pizarraDibujo === 'izquierda' && pos.x >= pizarraWidth) {
+      console.log('🚫 Dibujo bloqueado: área de referencia');
       return; // No dibujar en la pizarra derecha si la figura está a la izquierda
     }
     if (pizarraDibujo === 'derecha' && pos.x < pizarraWidth) {
+      console.log('🚫 Dibujo bloqueado: área de referencia');
       return; // No dibujar en la pizarra izquierda si la figura está a la derecha
     }
 
@@ -230,6 +242,34 @@ const DoblePizarra = forwardRef(({
       data-posicion-figura={posicionFigura}
     >
       <div className="etiqueta-dibujo">Área de dibujo</div>
+      
+      {/* Botón para cambiar posición de la figura */}
+      {cambiarPosicionFigura && (
+        <button
+          className="cambiar-posicion-btn"
+          onClick={() => cambiarPosicionFigura(posicionFigura === 'izquierda' ? 'derecha' : 'izquierda')}
+          style={{
+            position: 'absolute',
+            top: '20px',
+            right: '20px',
+            zIndex: 1000,
+            background: 'linear-gradient(135deg, #e30613, #c5050f)',
+            color: 'white',
+            border: 'none',
+            padding: '10px 15px',
+            borderRadius: '8px',
+            fontSize: '14px',
+            fontWeight: '600',
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+            transition: 'transform 0.2s'
+          }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {posicionFigura === 'izquierda' ? 'Figura →' : '← Figura'}
+        </button>
+      )}
+      
       <canvas
         ref={canvasRef}
         onPointerDown={startDrawing}

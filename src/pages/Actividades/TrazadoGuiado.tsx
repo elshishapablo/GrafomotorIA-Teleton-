@@ -12,7 +12,9 @@ import ResumenIA from '../../components/ResumenIA';
 import IconoIA from '../../components/IconoIA';
 import { crearEvaluacionEscala } from '../../services/evaluacionEscalaService'; // ✅ importa servicio
 import type { EvaluacionEscala } from '../../models/EvaluacionEscala'; // ✅ importa tipo
-import { evaluarTrazadoAmigableSimple, evaluarTrazadoMedicoSimple } from '../../utils/evaluacionSimple';
+import { evaluarTrazadoGuiado } from '../../utils/evaluacionSimple';
+import { ModalActualizacion } from '../../components/ModalActualizacion';
+import { BASE_URL, getHeaders } from '../../services/api';
 import AnalisisChatGPT from '../../components/AnalisisChatGPT';
 import './CopiaFigura.css';
 
@@ -47,6 +49,7 @@ const TrazadoGuiado: React.FC = () => {
   const [mostrarResumenIA, setMostrarResumenIA] = useState(false);
   const [puntuacionesUsuario, setPuntuacionesUsuario] = useState<number[]>([]); // Para el resumen IA
   const [analisisChatGPT, setAnalisisChatGPT] = useState<any>(null);
+  const [mostrarModalActualizacion, setMostrarModalActualizacion] = useState(false);
 
   const trazadosNivel: Record<number, string[]> = {
     1: ['montaña', 'ondas', 'ola'],
@@ -64,6 +67,36 @@ const TrazadoGuiado: React.FC = () => {
     }
   }, [modelo]);
 
+  // Debug del modal
+  useEffect(() => {
+    console.log('🔴 Estado del modal cambió:', mostrarModalActualizacion);
+  }, [mostrarModalActualizacion]);
+
+  // Función para manejo inteligente del cambio de posición
+  const manejarCambioPosicionFigura = (nuevaPosicion: 'izquierda' | 'derecha') => {
+    console.log('🔄 Cambio de posición detectado:', {
+      posicionActual: posicionFigura,
+      nuevaPosicion: nuevaPosicion,
+      estadoModalAntes: mostrarModalActualizacion
+    });
+    
+    // Si es derecha, el área de dibujo va a la izquierda - mostrar modal
+    if (nuevaPosicion === 'derecha') {
+      console.log('🚀 Mostrando modal de mantenimiento - área de dibujo a la izquierda');
+      setMostrarModalActualizacion(true);
+      console.log('✅ Modal establecido a true - posición NO cambiada');
+      return; // NO cambiar la posición
+    }
+    
+    // Solo cambiar posición si es izquierda (área de dibujo a la derecha)
+    setPosicionFigura(nuevaPosicion);
+    setKeyPizarra(Date.now()); // Forzar re-render
+    
+    console.log('🔄 Cambio completado para izquierda:', {
+      nuevaPosicion
+    });
+  };
+
   // Función async separada para evaluar coordenadas
   const evaluarCoordenadas = async () => {
     // 👇 **LÓGICA MEJORADA CON ESCALADO**
@@ -73,7 +106,7 @@ const TrazadoGuiado: React.FC = () => {
       const coordsFiltradas = filtrarCoordenadasAreaDibujo(coords, posicionFigura);
       
       // 👇 **ESCALAR COORDENADAS DEL USUARIO PARA QUE COINCIDAN CON EL MODELO**
-      const coordsEscaladas = escalarCoordenadasUsuario(coordsFiltradas, posicionFigura);
+      const coordsEscaladas = escalarCoordenadasUsuario(coordsFiltradas);
       
       console.log('🔍 Debug evaluación:', {
         coordsOriginales: coords.length,
@@ -114,35 +147,39 @@ const TrazadoGuiado: React.FC = () => {
     });
   };
 
-  // 👇 **NUEVA FUNCIÓN PARA ESCALAR COORDENADAS DEL USUARIO**
-  const escalarCoordenadasUsuario = (coords: { x: number; y: number }[], posicion: 'izquierda' | 'derecha') => {
-    const pizarraWidth = window.innerWidth / 2;
-    const pizarraHeight = window.innerHeight;
+  // 👇 **FUNCIÓN PARA SUPERPONER COORDENADAS DEL USUARIO ENCIMA DEL MODELO**
+  const escalarCoordenadasUsuario = (coords: { x: number; y: number }[]) => {
+    if (coords.length === 0 || modeloTransformado.length === 0) return [];
     
-    return coords.map(coord => {
-      // Convertir coordenadas del área de dibujo a coordenadas relativas (0-1)
-      let xRelativo, yRelativo;
-      
-      if (posicion === 'izquierda') {
-        // Usuario dibuja en la derecha, convertir a coordenadas relativas de la derecha
-        xRelativo = (coord.x - pizarraWidth) / pizarraWidth;
-        yRelativo = coord.y / pizarraHeight;
-      } else {
-        // Usuario dibuja en la izquierda, convertir a coordenadas relativas de la izquierda
-        xRelativo = coord.x / pizarraWidth;
-        yRelativo = coord.y / pizarraHeight;
-      }
-      
-      // Convertir a coordenadas del modelo (como si estuviera en la pizarra izquierda)
-      return {
-        x: xRelativo * pizarraWidth,
-        y: yRelativo * pizarraHeight
-      };
+    console.log('🎯 Superponiendo dibujo del paciente encima del modelo:', {
+      coordsUsuario: coords.length,
+      modeloTransformado: modeloTransformado.length
     });
+    
+    // Calcular el área de dibujo del usuario (derecha o izquierda según posición)
+    const pizarraWidth = window.innerWidth / 2;
+    const areaDibujoUsuario = posicionFigura === 'izquierda' ? 'derecha' : 'izquierda';
+    
+    // Calcular offset para mover coordenadas del área de dibujo al área del modelo
+    const offsetX = areaDibujoUsuario === 'derecha' ? -pizarraWidth : pizarraWidth;
+    
+    // Superponer las coordenadas del usuario encima del modelo
+    const coordsSuperpuestas = coords.map(coord => ({
+      x: coord.x + offsetX, // Mover al área del modelo
+      y: coord.y // Mantener la misma altura
+    }));
+    
+    console.log('📍 Coordenadas superpuestas:', {
+      originales: coords.slice(0, 3),
+      superpuestas: coordsSuperpuestas.slice(0, 3),
+      offsetX
+    });
+    
+    return coordsSuperpuestas;
   };
 
-  // 👇 **FUNCIONES AUXILIARES PARA VALIDACIÓN DE FORMA**
-  const calcularArea = (coords: { x: number; y: number }[]) => {
+  // 👇 **FUNCIONES AUXILIARES PARA VALIDACIÓN DE FORMA - NO UTILIZADAS**
+  /* const calcularArea = (coords: { x: number; y: number }[]) => {
     if (coords.length < 3) return 0;
     
     let area = 0;
@@ -162,10 +199,10 @@ const TrazadoGuiado: React.FC = () => {
       longitud += Math.sqrt(dx * dx + dy * dy);
     }
     return longitud;
-  };
+  }; */
 
-  // 👇 **EVALUACIÓN PARA EL NIÑO (MÁS FLEXIBLE)**
-  const calcularPrecisionAmigable = (
+  // 👇 **EVALUACIÓN PARA EL NIÑO (MÁS FLEXIBLE) - NO UTILIZADA**
+  /* const calcularPrecisionAmigable = (
     usuario: { x: number; y: number }[],
     modelo: { x: number; y: number }[]
   ) => {
@@ -290,10 +327,10 @@ const TrazadoGuiado: React.FC = () => {
     });
     
     return finalScore;
-  };
+  }; */
 
-  // 👇 **EVALUACIÓN PARA EL TERAPEUTA (PRECISA)**
-  const calcularPrecisionMedica = (
+  // 👇 **EVALUACIÓN PARA EL TERAPEUTA (PRECISA) - NO UTILIZADA**
+  /* const calcularPrecisionMedica = (
     usuario: { x: number; y: number }[],
     modelo: { x: number; y: number }[]
   ) => {
@@ -399,91 +436,171 @@ const TrazadoGuiado: React.FC = () => {
     });
     
     return finalScore;
-  };
+  }; */
 
   const calcularPrecision = async (
     usuario: { x: number; y: number }[],
     modelo: { x: number; y: number }[]
   ) => {
     try {
-      // 👇 **USAR CHATGPT PARA EVALUACIÓN COMPRENSIVA**
-      console.log('🤖 Enviando evaluación a ChatGPT...');
+      // 👇 **INTENTAR USAR BACKEND CON IA PRIMERO**
+      console.log('🤖 Enviando evaluación al backend con IA...');
+      console.log('📊 Datos enviados:', {
+        coordenadas_usuario: usuario.length,
+        coordenadas_modelo: modelo.length,
+        figura: figura,
+        nivel: nivelNumero,
+        paciente_id: id || 1
+      });
       
-      const respuesta = await fetch('/api/evaluaciones/crearevaluaciones', {
+      const respuesta = await fetch(`${BASE_URL}/evaluaciones/crearevaluaciones`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
+        headers: getHeaders(),
         body: JSON.stringify({
           fecha: new Date().toISOString(),
           tipo_escala: 'Escala_de_motricidad_fina',
-          coordenadasUsuario: usuario,
-          coordenadasModelo: modelo,
-          figuraEsperada: figura,
-          usarChatGPT: true, // NUEVO: Usar ChatGPT
-          contexto: {
-            paciente: 'Paciente actual',
-            sesion: 'Sesión actual',
-            nivel: 'básico'
+          resultado: {
+            coordenadasUsuario: usuario,
+            coordenadasModelo: modelo,
+            figuraEsperada: figura,
+            usarChatGPT: true,
+            contexto: {
+              paciente: 'Paciente actual',
+              sesion: 'Sesión actual',
+              nivel: 'básico'
+            }
           },
-          id_paciente: 'ID_PACIENTE', // Reemplazar con ID real
-          id_ejercicio: 'ID_EJERCICIO' // Reemplazar con ID real
+          puntaje: 0,
+          id_paciente: id || 1,
+          id_ejercicio: 1
         })
+      });
+      
+      console.log('📡 Respuesta del backend:', {
+        status: respuesta.status,
+        statusText: respuesta.statusText,
+        ok: respuesta.ok
       });
 
       if (respuesta.ok) {
-        const evaluacion = await respuesta.json();
+        const evaluacionIA = await respuesta.json();
         
-        // 👇 **USAR PUNTUACIÓN COMPRENSIVA DE CHATGPT**
-        const puntuacionChatGPT = evaluacion.resultado?.puntuacion_chatgpt || evaluacion.puntaje;
-        const analisisChatGPT = evaluacion.resultado?.analisis_chatgpt || 'Análisis con ChatGPT';
-        
-        // 👇 **MOSTRAR AL NIÑO LA EVALUACIÓN COMPRENSIVA**
-        setPuntuacion(puntuacionChatGPT);
-        setPrecisiones(prev => [...prev, puntuacionChatGPT]);
-        setPuntuacionesUsuario(prev => [...prev, puntuacionChatGPT]);
-        
-        // 👇 **GUARDAR ANÁLISIS COMPLETO DE CHATGPT**
-        setAnalisisChatGPT({
-          puntuacion: puntuacionChatGPT,
-          analisis: analisisChatGPT,
-          formaDetectada: evaluacion.resultado?.forma_detectada || figura,
-          precision: evaluacion.resultado?.precision || 0.5,
-          cobertura: evaluacion.resultado?.cobertura || 0.5,
-          sugerencias: evaluacion.resultado?.sugerencias_chatgpt || [],
-          errores: evaluacion.resultado?.detalles?.errores || [],
-          fortalezas: evaluacion.resultado?.detalles?.fortalezas || []
+        console.log('🎯 RESPUESTA COMPLETA DEL BACKEND:', evaluacionIA);
+        console.log('🔍 Campos disponibles en la respuesta:', Object.keys(evaluacionIA));
+        console.log('🔍 Campos en resultado:', evaluacionIA.resultado ? Object.keys(evaluacionIA.resultado) : 'No hay resultado');
+        console.log('🔍 Estructura de la respuesta:', {
+          tieneResultado: !!evaluacionIA.resultado,
+          tienePuntaje: !!evaluacionIA.puntaje,
+          tienePuntuacionChatGPT: !!evaluacionIA.resultado?.puntuacion_chatgpt,
+          tieneAnalisisChatGPT: !!evaluacionIA.resultado?.analisis_chatgpt,
+          puntaje: evaluacionIA.puntaje,
+          resultado: evaluacionIA.resultado,
+          figura: figura
         });
         
-        console.log('🎯 EVALUACIÓN CON CHATGPT TrazadoGuiado:', {
-          'Figura esperada': figura,
-          'Puntuación ChatGPT': puntuacionChatGPT,
-          'Análisis': analisisChatGPT,
-          'Método': 'ChatGPT comprensivo'
+        // Extraer puntuación de la respuesta del backend
+        const puntuacionIA = evaluacionIA.resultado?.puntuacion_chatgpt || evaluacionIA.puntaje || 0;
+        const analisisIA = evaluacionIA.resultado?.analisis_chatgpt || 'Análisis con IA';
+        
+        console.log('📊 Puntuación extraída:', {
+          puntuacionIA,
+          analisisIA,
+          fuente: evaluacionIA.resultado?.puntuacion_chatgpt ? 'puntuacion_chatgpt' : 'puntaje'
         });
+        
+        // Si el backend no devuelve una puntuación válida, usar evaluación local
+        if (puntuacionIA === 0 || !evaluacionIA.resultado?.puntuacion_chatgpt) {
+          console.log('⚠️ Backend no devolvió puntuación válida, usando evaluación local');
+          
+          const puntuacionLocal = evaluarTrazadoGuiado(usuario, modelo, figura);
+          const puntuacionMedica = evaluarTrazadoGuiado(usuario, modelo, figura);
+          
+          console.log('🌟 Resultado evaluación local:', {
+            puntuacionLocal,
+            puntuacionMedica,
+            figura: figura
+          });
+          
+          setPuntuacion(puntuacionLocal);
+          setPrecisiones(prev => [...prev, puntuacionMedica]);
+          setPuntuacionesUsuario(prev => [...prev, puntuacionLocal]);
+          
+          // Guardar análisis local
+          const analisisCompleto = {
+            puntuacion: puntuacionLocal,
+            analisis: `Evaluación local para ${figura}`,
+            formaDetectada: figura,
+            precision: puntuacionMedica / 100,
+            cobertura: puntuacionLocal / 100,
+            sugerencias: ['Continúa practicando'],
+            errores: [],
+            fortalezas: ['Buen intento']
+          };
+          
+          console.log('📝 Análisis local guardado:', analisisCompleto);
+          setAnalisisChatGPT(analisisCompleto);
+          
+        } else {
+          // Usar evaluación del backend
+          console.log('🎯 Estableciendo puntuación del backend:', puntuacionIA);
+          setPuntuacion(puntuacionIA);
+          setPrecisiones(prev => [...prev, puntuacionIA]);
+          setPuntuacionesUsuario(prev => [...prev, puntuacionIA]);
+          
+          // Guardar análisis de IA
+          const analisisCompleto = {
+            puntuacion: puntuacionIA,
+            analisis: analisisIA,
+            formaDetectada: figura,
+            precision: puntuacionIA / 100,
+            cobertura: puntuacionIA / 100,
+            sugerencias: evaluacionIA.resultado?.sugerencias_chatgpt || ['Continúa practicando'],
+            errores: evaluacionIA.resultado?.detalles?.errores || [],
+            fortalezas: evaluacionIA.resultado?.detalles?.fortalezas || ['Buen intento']
+          };
+          
+          console.log('📝 Análisis del backend guardado:', analisisCompleto);
+          setAnalisisChatGPT(analisisCompleto);
+        }
         
       } else {
-        // 👇 **FALLBACK AL SISTEMA TRADICIONAL SI CHATGPT FALLA**
-        console.log('⚠️ ChatGPT no disponible, usando sistema tradicional');
-        const puntuacionAmigable = evaluarTrazadoAmigableSimple(usuario, modelo, figura);
-        const puntuacionMedica = evaluarTrazadoMedicoSimple(usuario, modelo, figura);
-        
-        setPuntuacion(puntuacionAmigable);
-        setPrecisiones(prev => [...prev, puntuacionMedica]);
-        setPuntuacionesUsuario(prev => [...prev, puntuacionAmigable]);
+        throw new Error(`Backend error: ${respuesta.status}`);
       }
       
     } catch (error) {
-      console.error('❌ Error en evaluación con ChatGPT:', error);
+      console.error('❌ Error con backend, usando evaluación local:', error);
       
-      // 👇 **FALLBACK AL SISTEMA TRADICIONAL EN CASO DE ERROR**
-      const puntuacionAmigable = evaluarTrazadoAmigableSimple(usuario, modelo, figura);
-      const puntuacionMedica = evaluarTrazadoMedicoSimple(usuario, modelo, figura);
+      // 👇 **FALLBACK AL SISTEMA LOCAL**
+      console.log('🎯 Evaluando con sistema local (Trazado Guiado):', {
+        usuario: usuario.length,
+        modelo: modelo.length,
+        figura: figura
+      });
+      
+      const puntuacionAmigable = evaluarTrazadoGuiado(usuario, modelo, figura);
+      const puntuacionMedica = evaluarTrazadoGuiado(usuario, modelo, figura);
+      
+      console.log('🌟 Resultado evaluación local:', {
+        puntuacionAmigable,
+        puntuacionMedica,
+        figura: figura
+      });
       
       setPuntuacion(puntuacionAmigable);
       setPrecisiones(prev => [...prev, puntuacionMedica]);
       setPuntuacionesUsuario(prev => [...prev, puntuacionAmigable]);
+      
+      // Guardar análisis local
+      setAnalisisChatGPT({
+        puntuacion: puntuacionAmigable,
+        analisis: `Evaluación local para ${figura}`,
+        formaDetectada: figura,
+        precision: puntuacionMedica / 100,
+        cobertura: puntuacionAmigable / 100,
+        sugerencias: ['Continúa practicando'],
+        errores: [],
+        fortalezas: ['Buen intento']
+      });
     }
   };
 
@@ -600,7 +717,7 @@ const guardarCoordenadas = async () => {
         }}
         onVolverSeleccion={() => navigate('/trazados')}
         onCambiarAncho={(valor) => setGrosorLinea(valor)}
-        onCambiarPosicionFigura={setPosicionFigura}
+        onCambiarPosicionFigura={manejarCambioPosicionFigura}
         posicionFigura={posicionFigura}
         mostrarOpcionPosicion={true}
       />
@@ -635,6 +752,7 @@ const guardarCoordenadas = async () => {
         rellenarModelo={false}
         cerrarTrazo={false}
         posicionFigura={posicionFigura}
+        cambiarPosicionFigura={manejarCambioPosicionFigura}
       />
 
       {/* Botón Siguiente arriba a la derecha */}
@@ -719,8 +837,8 @@ const guardarCoordenadas = async () => {
       {mostrarEvaluacionIA && modeloTransformado.length > 0 && (
         <EvaluacionIA
           coordenadasModelo={modeloTransformado}
-          coordenadasPaciente={escalarCoordenadasUsuario(filtrarCoordenadasAreaDibujo(coords, posicionFigura), posicionFigura)}
-          figuraObjetivo={nombresBonitos[figura || ''] || figura}
+          coordenadasPaciente={escalarCoordenadasUsuario(filtrarCoordenadasAreaDibujo(coords, posicionFigura))}
+          figuraObjetivo={nombresBonitos[figura || ''] || figura || 'Figura'}
           puntuacionOriginal={puntuacion ? Math.round((puntuacion / 100) * 5) : 1}
           onClose={() => setMostrarEvaluacionIA(false)}
           onAceptarEvaluacion={manejarAceptarEvaluacionIA}
@@ -741,6 +859,17 @@ const guardarCoordenadas = async () => {
           }}
         />
       )}
+
+      {/* Modal de actualización futura */}
+      <ModalActualizacion
+        isOpen={mostrarModalActualizacion}
+        onClose={() => {
+          console.log('❌ Cerrando modal');
+          setMostrarModalActualizacion(false);
+        }}
+        titulo="Área de Dibujo a la Izquierda"
+        mensaje="La funcionalidad de evaluación cuando el área de dibujo está a la izquierda será implementada en las siguientes actualizaciones del sistema."
+      />
 
     </div>
   );
