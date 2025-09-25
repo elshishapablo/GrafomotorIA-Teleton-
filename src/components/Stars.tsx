@@ -2,6 +2,7 @@
 
 import React from 'react';
 import './Stars.css';
+import { useStar } from "../context/StarContext";
 
 interface StarsProps {
   porcentaje: number;
@@ -37,7 +38,10 @@ const getStarCount = (percentage: number): number => {
 };
 
 const Stars: React.FC<StarsProps> = ({ porcentaje = 0 }) => {
+  const { setNumStars } = useStar();
+
   const numStars = getStarCount(porcentaje);
+  setNumStars(numStars);
 
   return (
     <div className="valoracion">
