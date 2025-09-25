@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { iaService } from '../services/iaService';
 import './EvaluacionIA.css';
+import { useStar } from "../context/StarContext";
 
 interface EvaluacionIAProps {
   coordenadasModelo: Array<{ x: number; y: number }>;
@@ -19,6 +20,9 @@ const EvaluacionIA: React.FC<EvaluacionIAProps> = ({
   onClose,
   onAceptarEvaluacion
 }) => {
+
+  const { numStars } = useStar();
+
   const [isLoading, setIsLoading] = useState(true);
   const [evaluacion, setEvaluacion] = useState<{
     estrellasIA: number;
@@ -162,11 +166,11 @@ const EvaluacionIA: React.FC<EvaluacionIAProps> = ({
         <div className="evaluacion-ia-body">
           {/* Estrellas de la IA */}
           <div className="evaluacion-ia-estrellas">
-            {renderizarEstrellas(evaluacion.estrellasIA)}
+            {renderizarEstrellas(numStars)}
           </div>
           
           <div className="evaluacion-ia-puntuacion">
-            {evaluacion.estrellasIA}/5 Estrellas
+            {numStars}/5 Estrellas
           </div>
 
           {/* Información de la evaluación IA */}
@@ -179,7 +183,7 @@ const EvaluacionIA: React.FC<EvaluacionIAProps> = ({
             borderRadius: '8px',
             border: '1px solid #0ea5e9'
           }}>
-            Análisis especializado en grafomotricidad pediátrica
+            Análisis especializado en grafomotricidad
           </div>
 
           {/* Análisis detallado */}

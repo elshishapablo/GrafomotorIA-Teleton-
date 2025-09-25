@@ -565,7 +565,7 @@ const CopiaFigura: React.FC = () => {
     setPuntuacionIA(estrellasIA);
     // Convertir estrellas a porcentaje (1 estrella = 20%, 5 estrellas = 100%)
     const nuevaPuntuacion = Math.round((estrellasIA / 5) * 100);
-    setPuntuacion(nuevaPuntuacion);
+    //setPuntuacion(nuevaPuntuacion);
   };
 
 
