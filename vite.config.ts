@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  base: '/GrafomotorIA/', 
+  base: '/', 
   plugins: [
     react(),
     VitePWA({
@@ -16,8 +16,8 @@ export default defineConfig({
         theme_color: '#ffffff',
         background_color: '#ffffff',
         display: 'standalone',
-        scope: '/GrafomotorIA/', 
-        start_url: '/GrafomotorIA/', 
+        scope: '/', 
+        start_url: '/', 
         icons: [
           {
             src: 'pwa-192x192.png',
