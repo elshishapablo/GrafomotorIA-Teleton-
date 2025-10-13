@@ -602,3 +602,140 @@ export const evaluarTrazadoMedicoSimple = (
   // Aplicar factor de corrección para ser más estricto (10% menos)
   return Math.round(puntuacion * 0.9);
 };
+
+/**
+ * Evalúa la fluidez del movimiento en coordinación motriz
+ */
+const evaluarFluidezMovimiento = (puntos: Punto[]): number => {
+  if (puntos.length < 3) return 0;
+  
+  let cambiosDireccion = 0;
+  let segmentosSuaves = 0;
+  
+  for (let i = 2; i < puntos.length - 1; i++) {
+    const p1 = puntos[i - 1];
+    const p2 = puntos[i];
+    const p3 = puntos[i + 1];
+    
+    const angulo1 = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    const angulo2 = Math.atan2(p3.y - p2.y, p3.x - p2.x);
+    
+    const cambioAngulo = Math.abs(angulo2 - angulo1);
+    
+    if (cambioAngulo > 0.5) { // Cambio brusco de dirección
+      cambiosDireccion++;
+    } else {
+      segmentosSuaves++;
+    }
+  }
+  
+  const totalSegmentos = cambiosDireccion + segmentosSuaves;
+  if (totalSegmentos === 0) return 0;
+  
+  const fluidez = (segmentosSuaves / totalSegmentos) * 100;
+  return Math.min(100, fluidez);
+};
+
+/**
+ * Evalúa la precisión en el seguimiento de patrones
+ */
+const evaluarPrecisionPatron = (usuario: Punto[], modelo: Punto[]): number => {
+  if (usuario.length === 0 || modelo.length === 0) return 0;
+  
+  let puntosPrecisos = 0;
+  const tolerancia = 100; // Más permisivo para coordinación motriz
+  
+  for (const puntoUsuario of usuario) {
+    let distanciaMinima = Infinity;
+    
+    for (const puntoModelo of modelo) {
+      const distancia = calcularDistancia(puntoUsuario, puntoModelo);
+      distanciaMinima = Math.min(distanciaMinima, distancia);
+    }
+    
+    if (distanciaMinima <= tolerancia) {
+      puntosPrecisos++;
+    }
+  }
+  
+  return (puntosPrecisos / usuario.length) * 100;
+};
+
+/**
+ * Evalúa la consistencia en el grosor del trazo
+ */
+const evaluarConsistenciaTrazo = (puntos: Punto[]): number => {
+  if (puntos.length < 10) return 50; // Puntuación base si hay pocos puntos
+  
+  // Calcular distancias entre puntos consecutivos
+  const distancias: number[] = [];
+  for (let i = 1; i < puntos.length; i++) {
+    const distancia = calcularDistancia(puntos[i - 1], puntos[i]);
+    distancias.push(distancia);
+  }
+  
+  if (distancias.length === 0) return 50;
+  
+  // Calcular variación en las distancias
+  const promedio = distancias.reduce((sum, dist) => sum + dist, 0) / distancias.length;
+  const varianza = distancias.reduce((sum, dist) => sum + Math.pow(dist - promedio, 2), 0) / distancias.length;
+  const desviacionEstandar = Math.sqrt(varianza);
+  
+  // Menor variación = mayor consistencia
+  const coeficienteVariacion = desviacionEstandar / promedio;
+  const consistencia = Math.max(0, 100 - (coeficienteVariacion * 200));
+  
+  return Math.min(100, consistencia);
+};
+
+/**
+ * EVALUACIÓN ESPECÍFICA PARA COORDINACIÓN MOTRIZ
+ * Enfocada en fluidez, precisión y consistencia del movimiento
+ */
+export const evaluarCoordinacionMotriz = (
+  coordenadasUsuario: Punto[],
+  coordenadasModelo: Punto[],
+  ejercicioEsperado: string = 'coordinacion'
+): number => {
+  
+  console.log('🎯 Evaluación Coordinación Motriz:', {
+    usuario: coordenadasUsuario.length,
+    modelo: coordenadasModelo.length,
+    ejercicio: ejercicioEsperado
+  });
+  
+  // Validaciones básicas
+  if (coordenadasUsuario.length < 5) {
+    console.log('❌ Muy pocos puntos del usuario');
+    return 0;
+  }
+  
+  if (coordenadasModelo.length === 0) {
+    console.log('❌ No hay modelo de referencia');
+    return 0;
+  }
+  
+  // 1. Fluidez del movimiento (40% del peso)
+  const fluidez = evaluarFluidezMovimiento(coordenadasUsuario);
+  console.log('🌊 Fluidez del movimiento:', fluidez.toFixed(1) + '%');
+  
+  // 2. Precisión en el patrón (35% del peso)
+  const precision = evaluarPrecisionPatron(coordenadasUsuario, coordenadasModelo);
+  console.log('🎯 Precisión del patrón:', precision.toFixed(1) + '%');
+  
+  // 3. Consistencia del trazo (25% del peso)
+  const consistencia = evaluarConsistenciaTrazo(coordenadasUsuario);
+  console.log('📏 Consistencia del trazo:', consistencia.toFixed(1) + '%');
+  
+  // Puntuación final con pesos específicos para coordinación motriz
+  const puntuacionFinal = (fluidez * 0.4) + (precision * 0.35) + (consistencia * 0.25);
+  
+  console.log('🌟 Resultado Coordinación Motriz:', {
+    fluidez: fluidez.toFixed(1),
+    precision: precision.toFixed(1),
+    consistencia: consistencia.toFixed(1),
+    puntuacionFinal: puntuacionFinal.toFixed(1)
+  });
+  
+  return Math.round(puntuacionFinal);
+};
