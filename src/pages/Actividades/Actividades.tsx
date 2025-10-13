@@ -11,7 +11,7 @@ import trazado from '../../assets/ejercicios/trazado-guiado.png';
 import toque from '../../assets/ejercicios/toque-secuencial.png';
 import seleccion from '../../assets/ejercicios/seleccion-guiada.png';
 import conexiones from '../../assets/ejercicios/conexiones.png';
-import laberinto from '../../assets/ejercicios/seguir-laberinto.png';
+import coordinacion from '../../assets/ejercicios/coordinacion-motriz.png';
 
 const actividades = [
   { nombre: 'Copia de Figuras', icono: figura, categoria: 'Motricidad Fina', ruta: '/figuras' },
@@ -19,7 +19,7 @@ const actividades = [
   { nombre: 'Toque Secuencial', icono: toque, categoria: 'Visomotor', ruta: '/actividad/toque-secuencial' },
   { nombre: 'Selección Guiada', icono: seleccion, categoria: 'Visomotor' },
   { nombre: 'Conexiones', icono: conexiones, categoria: 'Motricidad Fina' },
-  { nombre: 'Seguir Laberinto', icono: laberinto, categoria: 'Motricidad Fina' },
+  { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion' },
 ];
 
 const Actividades: React.FC = () => {

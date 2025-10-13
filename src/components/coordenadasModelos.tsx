@@ -764,3 +764,55 @@ export const modelosTrazado: Record<string, [number, number][]> = {
   doble_espiral: modeloDobleEspiral,
   zigzag_espiral: modeloZigzagEspiral,
 };
+
+// ===== MODELOS PARA COORDINACIÓN MOTRIZ =====
+
+// Nivel 1: Ejercicios básicos de coordinación
+export const modeloLineasHorizontales: [number, number][] = (() => {
+  const puntos: [number, number][] = [];
+  const centroY = 200;
+  const inicioX = 150;
+  const finX = 450;
+  
+  // Solo una línea horizontal simple
+  const lineaPuntos = interpolarLinea([inicioX, centroY], [finX, centroY], 30);
+  puntos.push(...lineaPuntos);
+  
+  return puntos;
+})();
+
+export const modeloLineasVerticales: [number, number][] = (() => {
+  const puntos: [number, number][] = [];
+  const centroX = 300;
+  const inicioY = 150;
+  const finY = 450;
+  
+  // Solo una línea vertical simple
+  const lineaPuntos = interpolarLinea([centroX, inicioY], [centroX, finY], 30);
+  puntos.push(...lineaPuntos);
+  
+  return puntos;
+})();
+
+export const modeloLineasDiagonales: [number, number][] = (() => {
+  const puntos: [number, number][] = [];
+  const inicioX = 150;
+  const inicioY = 150;
+  const finX = 450;
+  const finY = 350;
+  
+  // Solo una línea diagonal simple
+  const lineaPuntos = interpolarLinea([inicioX, inicioY], [finX, finY], 30);
+  puntos.push(...lineaPuntos);
+  
+  return puntos;
+})();
+
+
+
+// Mapa de modelos para coordinación motriz
+export const modelosCoordinacion: Record<string, [number, number][]> = {
+  lineas_horizontales: modeloLineasHorizontales,
+  lineas_verticales: modeloLineasVerticales,
+  lineas_diagonales: modeloLineasDiagonales,
+};
