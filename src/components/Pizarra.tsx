@@ -108,6 +108,7 @@ const Pizarra = forwardRef(({
       y: transformY(y)
     }));
 
+    // Dibujar línea de coordenadas original
     ctx.beginPath();
     ctx.moveTo(coordsTransformadas[0].x, coordsTransformadas[0].y);
 
@@ -215,9 +216,11 @@ const Pizarra = forwardRef(({
       style={{
         width: '100vw',
         height: '100vh',
-        background,
+        background: '#fff',
         touchAction: 'none',
-        display: 'block'
+        display: 'block',
+        position: 'relative',
+        zIndex: 2
       }}
     />
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import DoblePizarra from '../../components/DoblePizarra';
+import Pizarra from '../../components/Pizarra';
 import { modelosCoordinacion } from '../../components/coordenadasModelos';
 import Stars from '../../components/Stars';
 import MenuEjercicio from '../../components/MenuEjercicio';
@@ -39,7 +39,6 @@ const CoordinacionMotriz: React.FC = () => {
   const [grosorLinea, setGrosorLinea] = useState(4);
   const [precisiones, setPrecisiones] = useState<number[]>([]);
   const [resetKey, setResetKey] = useState(0);
-  const [posicionFigura, setPosicionFigura] = useState<'izquierda' | 'derecha'>('izquierda');
   const [mostrarEvaluacionIA, setMostrarEvaluacionIA] = useState(false);
   const [, setPuntuacionIA] = useState<number | null>(null);
   const [mostrarResumenIA, setMostrarResumenIA] = useState(false);
@@ -48,7 +47,7 @@ const CoordinacionMotriz: React.FC = () => {
   const [mostrarModalActualizacion, setMostrarModalActualizacion] = useState(false);
 
   const ejerciciosNivel: Record<number, string[]> = {
-    1: ['lineas_horizontales'],
+    1: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales'],
     2: ['lineas_verticales', 'lineas_diagonales'],
     3: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales'],
   };
@@ -63,54 +62,29 @@ const CoordinacionMotriz: React.FC = () => {
     }
   }, [modelo]);
 
-  // Función para manejo inteligente del cambio de posición
-  const manejarCambioPosicionFigura = (nuevaPosicion: 'izquierda' | 'derecha') => {
-    console.log('🔄 CoordinacionMotriz - Cambio de posición:', {
-      posicionActual: posicionFigura,
-      nuevaPosicion: nuevaPosicion
-    });
-    
-    if (nuevaPosicion === 'derecha') {
-      console.log('🚀 CoordinacionMotriz - Mostrando modal de mantenimiento');
-      setMostrarModalActualizacion(true);
-      return;
-    }
-    
-    setPosicionFigura(nuevaPosicion);
-    setResetKey(prev => prev + 1);
+  // Función para cambiar el tipo de línea
+  const cambiarTipoLinea = (nuevoEjercicio: string) => {
+    navigate(`/coordinacion-motriz/nivel${nivelNumero}/${nuevoEjercicio}`);
   };
 
-  // Función para filtrar coordenadas del área de dibujo correcta
-  const filtrarCoordenadasAreaDibujo = (coords: { x: number; y: number }[], posicion: 'izquierda' | 'derecha') => {
-    const pizarraWidth = window.innerWidth / 2;
-    
-    return coords.filter(coord => {
-      if (posicion === 'izquierda') {
-        return coord.x > pizarraWidth;
-      } else {
-        return coord.x < pizarraWidth;
-      }
-    });
+
+  // Función para obtener todas las coordenadas (ya no hay división de pantalla)
+  const obtenerCoordenadasCompletas = (coords: { x: number; y: number }[]) => {
+    return coords;
   };
 
-  // Función para escalar coordenadas del usuario
+  // Función para escalar coordenadas del usuario (pizarra completa)
   const escalarCoordenadasUsuario = (coords: { x: number; y: number }[]) => {
     if (coords.length === 0 || modeloTransformado.length === 0) return [];
     
-    const pizarraWidth = window.innerWidth / 2;
-    const areaDibujoUsuario = posicionFigura === 'izquierda' ? 'derecha' : 'izquierda';
-    const offsetX = areaDibujoUsuario === 'derecha' ? -pizarraWidth : pizarraWidth;
-    
-    return coords.map(coord => ({
-      x: coord.x + offsetX,
-      y: coord.y
-    }));
+    // En pizarra completa, no hay offset necesario
+    return coords;
   };
 
   // Función async separada para evaluar coordenadas
   const evaluarCoordenadas = async () => {
     if (coords.length > 20 && modeloTransformado.length > 0) {
-      const coordsFiltradas = filtrarCoordenadasAreaDibujo(coords, posicionFigura);
+      const coordsFiltradas = obtenerCoordenadasCompletas(coords);
       const coordsEscaladas = escalarCoordenadasUsuario(coordsFiltradas);
       
       if (coordsEscaladas.length > 10) {
@@ -125,7 +99,7 @@ const CoordinacionMotriz: React.FC = () => {
 
   useEffect(() => {
     evaluarCoordenadas();
-  }, [coords, modeloTransformado, posicionFigura]);
+  }, [coords, modeloTransformado]);
 
   const calcularPrecision = async (
     usuario: { x: number; y: number }[],
@@ -244,26 +218,31 @@ const CoordinacionMotriz: React.FC = () => {
         }}
         onVolverSeleccion={() => navigate('/coordinacion')}
         onCambiarAncho={(valor) => setGrosorLinea(valor)}
-        onCambiarPosicionFigura={manejarCambioPosicionFigura}
-        posicionFigura={posicionFigura}
-        mostrarOpcionPosicion={true}
+        mostrarOpcionPosicion={false}
       />
 
       <div className="selector-nivel">
-        {anterior && (
-          <button onClick={() => navigate(`/coordinacion-motriz/nivel${nivelNumero}/${anterior}`)}>
-            ← {nombresBonitos[anterior] || anterior}
-          </button>
-        )}
-        <span className="actual">{nombresBonitos[ejercicio || ''] || ejercicio}</span>
-        {siguiente && (
-          <button onClick={siguienteEjercicio}>
-            {nombresBonitos[siguiente] || siguiente} →
-          </button>
-        )}
+        <button 
+          className={ejercicio === 'lineas_horizontales' ? 'actual' : ''}
+          onClick={() => cambiarTipoLinea('lineas_horizontales')}
+        >
+          Líneas Horizontales
+        </button>
+        <button 
+          className={ejercicio === 'lineas_verticales' ? 'actual' : ''}
+          onClick={() => cambiarTipoLinea('lineas_verticales')}
+        >
+          Líneas Verticales
+        </button>
+        <button 
+          className={ejercicio === 'lineas_diagonales' ? 'actual' : ''}
+          onClick={() => cambiarTipoLinea('lineas_diagonales')}
+        >
+          Líneas Diagonales
+        </button>
       </div>
 
-      <DoblePizarra
+      <Pizarra
         key={resetKey}
         onFinishDraw={setCoords}
         coordsModelo={modelo}
@@ -278,9 +257,9 @@ const CoordinacionMotriz: React.FC = () => {
         grosorModelo={10}
         rellenarModelo={false}
         cerrarTrazo={false}
-        posicionFigura={posicionFigura}
-        cambiarPosicionFigura={manejarCambioPosicionFigura}
+        suavizarModelo={true}
       />
+
 
       {/* Botón Siguiente arriba a la derecha */}
       {coords.length > 20 && (
@@ -361,7 +340,7 @@ const CoordinacionMotriz: React.FC = () => {
       {mostrarEvaluacionIA && modeloTransformado.length > 0 && (
         <EvaluacionIA
           coordenadasModelo={modeloTransformado}
-          coordenadasPaciente={escalarCoordenadasUsuario(filtrarCoordenadasAreaDibujo(coords, posicionFigura))}
+          coordenadasPaciente={escalarCoordenadasUsuario(obtenerCoordenadasCompletas(coords))}
           figuraObjetivo={nombresBonitos[ejercicio || ''] || ejercicio || 'Ejercicio'}
           puntuacionOriginal={puntuacion ? Math.round((puntuacion / 100) * 5) : 1}
           onClose={() => setMostrarEvaluacionIA(false)}

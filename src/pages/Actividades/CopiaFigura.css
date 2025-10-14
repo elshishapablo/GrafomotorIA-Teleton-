@@ -157,6 +157,14 @@
   background-color: #E30613;
   color: white;
   border-radius: 12px;
+  border: none !important;
+  outline: none;
+}
+
+.selector-nivel .actual:active,
+.selector-nivel .actual:focus {
+  border: 2px solid #E30613 !important;
+  outline: none;
 }
 .resumen-modal {
   position: fixed;
