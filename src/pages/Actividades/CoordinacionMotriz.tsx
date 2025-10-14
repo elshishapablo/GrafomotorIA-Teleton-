@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Pizarra from '../../components/Pizarra';
+import PizarraConSVG from '../../components/PizarraConSVG';
 import { modelosCoordinacion } from '../../components/coordenadasModelos';
 import Stars from '../../components/Stars';
 import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
 import IconoIA from '../../components/IconoIA';
-import { evaluarCoordinacionMotriz } from '../../utils/evaluacionSimple';
+import { evaluarTrazadoGuiado } from '../../utils/evaluacionSimple';
 import { ModalActualizacion } from '../../components/ModalActualizacion';
 import AnalisisChatGPT from '../../components/AnalisisChatGPT';
 import { useGlobalPaciente } from '../../context/PacienteContext';
@@ -106,8 +106,9 @@ const CoordinacionMotriz: React.FC = () => {
     modelo: { x: number; y: number }[]
   ) => {
     try {
-      const puntuacionLocal = evaluarCoordinacionMotriz(usuario, modelo, ejercicio);
-      const puntuacionMedica = evaluarCoordinacionMotriz(usuario, modelo, ejercicio);
+      // Usar evaluación de TrazadoGuiado (más amigable y pasiva)
+      const puntuacionLocal = evaluarTrazadoGuiado(usuario, modelo, ejercicio);
+      const puntuacionMedica = evaluarTrazadoGuiado(usuario, modelo, ejercicio);
       
       setPuntuacion(puntuacionLocal);
       setPrecisiones(prev => [...prev, puntuacionMedica]);
@@ -115,13 +116,13 @@ const CoordinacionMotriz: React.FC = () => {
       
       const analisisCompleto = {
         puntuacion: puntuacionLocal,
-        analisis: `Evaluación local para ${ejercicio}`,
+        analisis: `Evaluación amigable para ${ejercicio}`,
         formaDetectada: ejercicio,
         precision: puntuacionMedica / 100,
         cobertura: puntuacionLocal / 100,
-        sugerencias: ['Continúa practicando la coordinación'],
+        sugerencias: ['¡Excelente intento! Continúa practicando'],
         errores: [],
-        fortalezas: ['Buen intento de coordinación']
+        fortalezas: ['Buen trabajo en la coordinación motriz']
       };
       
       setAnalisisChatGPT(analisisCompleto);
@@ -179,6 +180,18 @@ const CoordinacionMotriz: React.FC = () => {
 
   const anterior = ejercicios[actualIndex - 1];
   const siguiente = ejercicios[actualIndex + 1];
+  
+  // Determinar el texto del botón según el ejercicio actual
+  const getTextoBoton = () => {
+    if (ejercicio === 'lineas_horizontales') {
+      return 'Ir a Verticales';
+    } else if (ejercicio === 'lineas_verticales') {
+      return 'Ir a Diagonales';
+    } else if (ejercicio === 'lineas_diagonales') {
+      return 'Finalizar';
+    }
+    return 'Siguiente';
+  };
 
   const getColorClass = (puntaje: number | null) => {
     if (puntaje === null) return '';
@@ -216,7 +229,7 @@ const CoordinacionMotriz: React.FC = () => {
           setGrosorLinea(4);
           setResetKey(prev => prev + 1);
         }}
-        onVolverSeleccion={() => navigate('/coordinacion')}
+        onVolverSeleccion={() => navigate('/actividades')}
         onCambiarAncho={(valor) => setGrosorLinea(valor)}
         mostrarOpcionPosicion={false}
       />
@@ -242,7 +255,7 @@ const CoordinacionMotriz: React.FC = () => {
         </button>
       </div>
 
-      <Pizarra
+      <PizarraConSVG
         key={resetKey}
         onFinishDraw={setCoords}
         coordsModelo={modelo}
@@ -273,7 +286,7 @@ const CoordinacionMotriz: React.FC = () => {
             zIndex: 1000
           }}
         >
-          Siguiente
+          {getTextoBoton()}
         </button>
       )}
       
@@ -358,7 +371,7 @@ const CoordinacionMotriz: React.FC = () => {
           ejerciciosCompletados={puntuacionesUsuario.length}
           onClose={() => {
             setMostrarResumenIA(false);
-            navigate('/coordinacion');
+            navigate('/actividades');
           }}
         />
       )}

@@ -11,7 +11,6 @@ const EJERCICIOS_PATHS = [
   "/copiar-figura",
   "/trazados",
   "/trazado-guiado",
-  "/coordinacion",
   "/coordinacion-motriz",
 ];
 

@@ -19,7 +19,7 @@ const actividades = [
   { nombre: 'Toque Secuencial', icono: toque, categoria: 'Visomotor', ruta: '/actividad/toque-secuencial' },
   { nombre: 'Selección Guiada', icono: seleccion, categoria: 'Visomotor' },
   { nombre: 'Conexiones', icono: conexiones, categoria: 'Motricidad Fina' },
-  { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion' },
+  { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion-motriz/nivel1/lineas_horizontales' },
 ];
 
 const Actividades: React.FC = () => {

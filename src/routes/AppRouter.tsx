@@ -21,7 +21,6 @@ import CoordinacionMotriz from "../pages/Actividades/CoordinacionMotriz";
 import ToqueSecuencial from "../pages/Actividades/ToqueSecuencial";
 import SeleccionFigura from "../pages/Actividades/SeleccionFigura";
 import SeleccionTrazado from "../pages/Actividades/SeleccionNivelTrazado";
-import SeleccionCoordinacion from "../pages/Actividades/SeleccionCoordinacion";
 
 // Sesiones
 import Sesion from "../pages/Sesiones/Sesion";
@@ -66,8 +65,7 @@ const router = createBrowserRouter(
         <Route path="/trazado-guiado/:nivel/:figura" element={<PrivatePacienteRoute><TrazadoGuiado /></PrivatePacienteRoute>} />
         <Route path="/actividad/trazado-guiado" element={<PrivatePacienteRoute><SeleccionTrazado /></PrivatePacienteRoute>} />
 
-        {/* Selección y ejecución de Coordinación Motriz */}
-        <Route path="/coordinacion" element={<PrivatePacienteRoute><SeleccionCoordinacion /></PrivatePacienteRoute>} />
+        {/* Ejecución de Coordinación Motriz */}
         <Route path="/coordinacion-motriz/:nivel/:ejercicio" element={<PrivatePacienteRoute><CoordinacionMotriz /></PrivatePacienteRoute>} />
 
         {/* Selección y ejecución de Toque Secuencial */}
