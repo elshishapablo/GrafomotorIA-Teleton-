@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import '../Auth/Login.css';
 import './Actividades.css';
 import HeaderPaciente from '../../components/HeaderPacientes';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { useGlobalPaciente } from '../../context/PacienteContext';
 
@@ -20,10 +20,12 @@ const actividades = [
   { nombre: 'Selección Guiada', icono: seleccion, categoria: 'Visomotor' },
   { nombre: 'Conexiones', icono: conexiones, categoria: 'Motricidad Fina' },
   { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion-motriz/nivel1/lineas_horizontales' },
+  { nombre: 'VMI – Copia (Parte 1)', icono: figura, categoria: 'Visomotor', ruta: '/actividad/vmi/parte1/7' },
 ];
 
 const Actividades: React.FC = () => {
-  const { nombre } = useGlobalPaciente();
+  const { nombre, id } = useGlobalPaciente();
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.title = 'Grafomotor IA | Actividades';
@@ -34,10 +36,41 @@ const Actividades: React.FC = () => {
       <HeaderPaciente nombre_paciente={nombre!} />
 
       <main className="home-content">
+          {/* Botón de debug eliminado */}
         <div className="activity-grid">
           {actividades.map((actividad, index) => {
+            const onCardClick = () => {
+              if (!actividad.ruta) return;
+              // Guard simple: rutas protegidas requieren paciente
+              const rutaProtegida = actividad.ruta.startsWith('/vmi')
+                || actividad.ruta.startsWith('/copiar-figura')
+                || actividad.ruta.startsWith('/trazado-guiado')
+                || actividad.ruta.startsWith('/coordinacion-motriz')
+                || actividad.ruta.startsWith('/actividad');
+              console.log('🖱️ Click en card:', actividad.ruta, { rutaProtegida, id, nombre });
+              if (rutaProtegida && (!id || !nombre)) {
+                alert('Selecciona un paciente antes de entrar al ejercicio.');
+                return;
+              }
+              navigate(actividad.ruta);
+            };
+
             const card = (
-              <div className="activity-card" key={index} tabIndex={0}>
+              <div
+                className="activity-card"
+                key={index}
+                tabIndex={0}
+                role={actividad.ruta ? 'button' : undefined}
+                aria-label={actividad.nombre}
+                onClick={onCardClick}
+                onKeyDown={(e) => {
+                  console.log('⌨️ Keydown en card:', e.key, actividad.ruta);
+                  if ((e.key === 'Enter' || e.key === ' ') && actividad.ruta) {
+                    e.preventDefault();
+                    onCardClick();
+                  }
+                }}
+              >
                 <h3 className="activity-title">{actividad.nombre}</h3>
                 <img src={actividad.icono} alt={actividad.nombre} className="activity-icon" />
                 <span className={`activity-tag ${actividad.categoria.replace(/\s+/g, '-').toLowerCase()}`}>
@@ -46,13 +79,7 @@ const Actividades: React.FC = () => {
               </div>
             );
 
-            return actividad.ruta ? (
-              <Link to={actividad.ruta} key={index} className="activity-card-link">
-                {card}
-              </Link>
-            ) : (
-              card
-            );
+            return card;
           })}
         </div>
       </main>

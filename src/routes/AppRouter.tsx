@@ -21,6 +21,7 @@ import CoordinacionMotriz from "../pages/Actividades/CoordinacionMotriz";
 import ToqueSecuencial from "../pages/Actividades/ToqueSecuencial";
 import SeleccionFigura from "../pages/Actividades/SeleccionFigura";
 import SeleccionTrazado from "../pages/Actividades/SeleccionNivelTrazado";
+import VMIParte1 from "../pages/Actividades/VMIParte1";
 
 // Sesiones
 import Sesion from "../pages/Sesiones/Sesion";
@@ -70,6 +71,9 @@ const router = createBrowserRouter(
 
         {/* Selección y ejecución de Toque Secuencial */}
         <Route path="/actividad/toque-secuencial" element={<PrivatePacienteRoute><ToqueSecuencial /></PrivatePacienteRoute>} />
+
+  {/* VMI Parte 1: Copia de Figuras */}
+  <Route path="/actividad/vmi/parte1/:ejercicio" element={<PrivatePacienteRoute><VMIParte1 /></PrivatePacienteRoute>} />
 
       </Route>
 

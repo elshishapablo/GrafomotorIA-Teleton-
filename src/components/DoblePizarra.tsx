@@ -12,8 +12,12 @@ interface DoblePizarraProps {
   lineWidth?: number;
   background?: string;
   onFinishDraw?: (coords: { x: number; y: number }[]) => void;
+  // Backward compatible: flattened model path
   onModeloTransformado?: (coords: { x: number; y: number }[]) => void;
   coordsModelo?: [number, number][];
+  // New: multi-stroke support
+  onModeloTransformadoMulti?: (strokes: { x: number; y: number }[][]) => void;
+  coordsModeloMulti?: [number, number][][];
   colorModelo?: string;
   grosorModelo?: number;
   rellenarModelo?: boolean;
@@ -30,6 +34,8 @@ const DoblePizarra = forwardRef(({
   onFinishDraw,
   onModeloTransformado,
   coordsModelo = [],
+  onModeloTransformadoMulti,
+  coordsModeloMulti,
   colorModelo = '#aaaaaa',
   grosorModelo = 6,
   rellenarModelo = false,
@@ -43,6 +49,7 @@ const DoblePizarra = forwardRef(({
   const [isDrawing, setIsDrawing] = useState(false);
   const coordsRef = useRef<{ x: number; y: number }[]>([]);
   const [penModeActive, setPenModeActive] = useState(false);
+  const lastModeloSigRef = useRef<string>("");
 
   useImperativeHandle(ref, () => ({
     limpiar: () => {
@@ -70,7 +77,7 @@ const DoblePizarra = forwardRef(({
 
     ctxRef.current = ctx;
     drawModeloCentrado(ctx);
-  }, [coordsModelo, cerrarTrazo, grosorModelo, colorModelo, rellenarModelo, suavizarModelo, posicionFigura]);
+  }, [coordsModelo, coordsModeloMulti, cerrarTrazo, grosorModelo, colorModelo, rellenarModelo, suavizarModelo, posicionFigura]);
 
   const getBoundingBox = (coords: [number, number][]) => {
     const xs = coords.map(c => c[0]);
@@ -87,10 +94,16 @@ const DoblePizarra = forwardRef(({
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    
+    // Determinar fuente de modelo: multi-stroke o simple
+    const strokesRaw: [number, number][][] = coordsModeloMulti && coordsModeloMulti.length
+      ? coordsModeloMulti
+      : (coordsModelo.length ? [coordsModelo] : []);
+    if (strokesRaw.length === 0) return;
 
-    if (coordsModelo.length < 2) return;
-
-    const bbox = getBoundingBox(coordsModelo);
+    // Bounding box sobre todos los puntos
+    const allPoints: [number, number][] = strokesRaw.flat();
+    const bbox = getBoundingBox(allPoints);
     const modelWidth = bbox.maxX - bbox.minX;
     const modelHeight = bbox.maxY - bbox.minY;
 
@@ -112,45 +125,59 @@ const DoblePizarra = forwardRef(({
     const transformX = (x: number) => (x - bbox.minX) * scale + offsetX;
     const transformY = (y: number) => (y - bbox.minY) * scale + offsetY;
 
-    const coordsTransformadas = coordsModelo.map(([x, y]) => ({
-      x: transformX(x),
-      y: transformY(y)
-    }));
+    // Transformar cada trazo
+    const strokesTransformadas = strokesRaw.map(stroke =>
+      stroke.map(([x, y]) => ({ x: transformX(x), y: transformY(y) }))
+    );
 
-    ctx.beginPath();
-    ctx.moveTo(coordsTransformadas[0].x, coordsTransformadas[0].y);
-
-    if (suavizarModelo) {
-      for (let i = 1; i < coordsTransformadas.length - 1; i++) {
-        const p1 = coordsTransformadas[i];
-        const p2 = coordsTransformadas[i + 1];
-        const midX = (p1.x + p2.x) / 2;
-        const midY = (p1.y + p2.y) / 2;
-        ctx.quadraticCurveTo(p1.x, p1.y, midX, midY);
-      }
-      const last = coordsTransformadas[coordsTransformadas.length - 1];
-      ctx.lineTo(last.x, last.y);
-    } else {
-      for (let i = 1; i < coordsTransformadas.length; i++) {
-        const p = coordsTransformadas[i];
-        ctx.lineTo(p.x, p.y);
-      }
-    }
-
-    if (cerrarTrazo) ctx.closePath();
-
-    if (rellenarModelo) {
-      ctx.fillStyle = 'rgba(200, 200, 200, 0.2)';
-      ctx.fill();
-    }
-
+    // Dibujar cada trazo de forma independiente
     ctx.strokeStyle = colorModelo;
     ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
-    ctx.stroke();
+    for (const trazo of strokesTransformadas) {
+      if (trazo.length < 2) continue;
+      ctx.beginPath();
+      // Asegurar esquinas y extremos rectos para el modelo
+      ctx.lineJoin = 'miter';
+      ctx.lineCap = 'butt';
+      ctx.moveTo(trazo[0].x, trazo[0].y);
 
+      if (suavizarModelo) {
+        for (let i = 1; i < trazo.length - 1; i++) {
+          const p1 = trazo[i];
+          const p2 = trazo[i + 1];
+          const midX = (p1.x + p2.x) / 2;
+          const midY = (p1.y + p2.y) / 2;
+          ctx.quadraticCurveTo(p1.x, p1.y, midX, midY);
+        }
+        const last = trazo[trazo.length - 1];
+        ctx.lineTo(last.x, last.y);
+      } else {
+        for (let i = 1; i < trazo.length; i++) {
+          const p = trazo[i];
+          ctx.lineTo(p.x, p.y);
+        }
+      }
+
+      if (cerrarTrazo) ctx.closePath();
+      if (rellenarModelo) {
+        ctx.fillStyle = 'rgba(200, 200, 200, 0.2)';
+        ctx.fill();
+      }
+      ctx.stroke();
+    }
+
+    // Emitir transformado (flatten + multi)
+    const flatten = strokesTransformadas.flat();
     if (onModeloTransformado) {
-      console.log('🔍 DoblePizarra - Enviando modelo transformado:', coordsTransformadas.length, 'puntos');
-      onModeloTransformado(coordsTransformadas);
+      const sig = JSON.stringify(flatten.map(p => [Math.round(p.x), Math.round(p.y)]));
+      if (sig !== lastModeloSigRef.current) {
+        lastModeloSigRef.current = sig;
+        console.log('🔍 DoblePizarra - Enviando modelo transformado:', flatten.length, 'puntos');
+        onModeloTransformado(flatten);
+      }
+    }
+    if (onModeloTransformadoMulti) {
+      onModeloTransformadoMulti(strokesTransformadas);
     }
   };
 
@@ -200,8 +227,11 @@ const DoblePizarra = forwardRef(({
 
     ctx.lineWidth = lineWidth;
     ctx.strokeStyle = color;
-
-    ctx.beginPath();
+  // Separar claramente el trazo del usuario del modelo y otros trazos
+  ctx.beginPath();
+  // Asegurar esquinas y extremos rectos para el trazo del usuario
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
     ctx.moveTo(pos.x, pos.y);
     coordsRef.current = [pos];
     setIsDrawing(true);

@@ -4,6 +4,7 @@ import { useGlobalPaciente } from '../context/PacienteContext';
 
 const EJERCICIOS_PATHS = [
   "/actividades",
+  "/actividad/vmi",
   "/actividad/CopiaFigura",
   "/actividad/trazado-guiado",
   "/actividad/toque-secuencial",
