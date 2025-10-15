@@ -19,6 +19,7 @@
     transparent 100%);
   z-index: 10;
   transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .doble-pizarra-container::after {

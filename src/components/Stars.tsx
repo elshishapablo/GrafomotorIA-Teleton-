@@ -1,6 +1,6 @@
 // Contenido de src/components/Stars.tsx
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import './Stars.css';
 import { useStar } from "../context/StarContext";
 
@@ -39,9 +39,11 @@ const getStarCount = (percentage: number): number => {
 
 const Stars: React.FC<StarsProps> = ({ porcentaje = 0 }) => {
   const { setNumStars } = useStar();
-
   const numStars = getStarCount(porcentaje);
-  setNumStars(numStars);
+
+  useEffect(() => {
+    setNumStars(numStars);
+  }, [numStars, setNumStars]);
 
   return (
     <div className="valoracion">

@@ -44,40 +44,77 @@ const DoblePizarra = forwardRef(({
   posicionFigura = 'izquierda',
   cambiarPosicionFigura
 }: DoblePizarraProps, ref) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  // Dos capas: modelo (fondo) y dibujo del usuario (superior)
+  const modelCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modelCtxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const drawCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const coordsRef = useRef<{ x: number; y: number }[]>([]);
-  const [penModeActive, setPenModeActive] = useState(false);
+  // Guardaremos todos los trazos del usuario en estado para redibujar siempre desde la fuente de verdad
+  const [userStrokes, setUserStrokes] = useState<{ x: number; y: number }[][]>([]);
   const lastModeloSigRef = useRef<string>("");
+  const lastPointerIdRef = useRef<number | null>(null);
 
   useImperativeHandle(ref, () => ({
     limpiar: () => {
-      const ctx = ctxRef.current;
-      if (!ctx) return;
-      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      coordsRef.current = [];
-      drawModeloCentrado(ctx);
+      const dctx = drawCtxRef.current;
+      if (!dctx) return;
+      // Limpiar estado y canvas de usuario
+      setUserStrokes([]);
+      dctx.clearRect(0, 0, dctx.canvas.width, dctx.canvas.height);
+      // Redibujar modelo en caso de que sea necesario
+      const mctx = modelCtxRef.current;
+      if (mctx) drawModeloCentrado(mctx);
     }
   }));
 
+  // Inicialización y resize: configurar tamaños
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const setup = () => {
+      const mCanvas = modelCanvasRef.current;
+      const dCanvas = drawCanvasRef.current;
+      if (!mCanvas || !dCanvas) return;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+      const dpr = window.devicePixelRatio || 1;
+      // Config modelo
+      mCanvas.width = window.innerWidth * dpr;
+      mCanvas.height = window.innerHeight * dpr;
+      mCanvas.style.width = '100vw';
+      mCanvas.style.height = '100vh';
+      const mctx = mCanvas.getContext('2d');
+      if (!mctx) return;
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.scale(dpr, dpr);
+      modelCtxRef.current = mctx;
 
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    canvas.style.width = '100vw';
-    canvas.style.height = '100vh';
-    ctx.scale(dpr, dpr);
+      // Config dibujo usuario
+      dCanvas.width = window.innerWidth * dpr;
+      dCanvas.height = window.innerHeight * dpr;
+      dCanvas.style.width = '100vw';
+      dCanvas.style.height = '100vh';
+      const dctx = dCanvas.getContext('2d');
+      if (!dctx) return;
+      dctx.setTransform(1, 0, 0, 1, 0, 0);
+      dctx.scale(dpr, dpr);
+      drawCtxRef.current = dctx;
 
-    ctxRef.current = ctx;
-    drawModeloCentrado(ctx);
-  }, [coordsModelo, coordsModeloMulti, cerrarTrazo, grosorModelo, colorModelo, rellenarModelo, suavizarModelo, posicionFigura]);
+      // Redibujar modelo
+      drawModeloCentrado(mctx);
+      // Redibujar los trazos del usuario vigentes en el nuevo contexto
+      redrawUserCanvas();
+    };
+
+    setup();
+    const onResize = () => setup();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Redibujar el modelo cuando cambian sus props/estilos, sin tocar el canvas de usuario
+  useEffect(() => {
+    const mctx = modelCtxRef.current;
+    if (mctx) drawModeloCentrado(mctx);
+  }, [coordsModelo, coordsModeloMulti, cerrarTrazo, grosorModelo, colorModelo, rellenarModelo, suavizarModelo, posicionFigura, background]);
 
   const getBoundingBox = (coords: [number, number][]) => {
     const xs = coords.map(c => c[0]);
@@ -91,6 +128,7 @@ const DoblePizarra = forwardRef(({
   };
 
   const drawModeloCentrado = (ctx: CanvasRenderingContext2D) => {
+    // Solo limpia y pinta el canvas del modelo
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -179,11 +217,41 @@ const DoblePizarra = forwardRef(({
     if (onModeloTransformadoMulti) {
       onModeloTransformadoMulti(strokesTransformadas);
     }
+    // No tocar el path del canvas de dibujo aquí
   };
 
+  // Redibujar trazo(s) del usuario desde el estado en su propio canvas
+  const redrawUserCanvas = () => {
+    const dctx = drawCtxRef.current;
+    const dCanvas = drawCanvasRef.current;
+    if (!dctx || !dCanvas) return;
+    dctx.clearRect(0, 0, dCanvas.width, dCanvas.height);
+    dctx.strokeStyle = color;
+    dctx.lineWidth = lineWidth * (window.devicePixelRatio || 1) / (window.devicePixelRatio || 1); // lineWidth en unidades CSS
+    dctx.lineJoin = 'miter';
+    dctx.lineCap = 'butt';
+
+    for (const stroke of userStrokes) {
+      if (stroke.length === 0) continue;
+      dctx.beginPath();
+      dctx.moveTo(stroke[0].x, stroke[0].y);
+      for (let i = 1; i < stroke.length; i++) {
+        dctx.lineTo(stroke[i].x, stroke[i].y);
+      }
+      if (cerrarTrazo) dctx.closePath();
+      dctx.stroke();
+    }
+  };
+
+  // Redibuja el canvas de usuario cuando cambian los trazos o el estilo
+  useEffect(() => {
+    redrawUserCanvas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userStrokes, color, lineWidth, cerrarTrazo]);
+
   const getExactPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
+  const canvas = drawCanvasRef.current!;
+  const rect = canvas.getBoundingClientRect();
     return {
       x: e.clientX - rect.left,
       y: e.clientY - rect.top
@@ -191,79 +259,51 @@ const DoblePizarra = forwardRef(({
   };
 
   const startDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerType === 'pen' && !penModeActive) {
-      setPenModeActive(true);
-    }
+    e.preventDefault();
+    // Permitir cualquier tipo de puntero (mouse/touch/pen)
 
-    if (penModeActive && e.pointerType !== 'pen') {
-      return;
-    }
-
-    const ctx = ctxRef.current;
+  const ctx = drawCtxRef.current;
     if (!ctx) return;
 
     const pos = getExactPos(e);
-
-    // Prevenir dibujar en el área de la figura de referencia
-    const pizarraWidth = window.innerWidth / 2;
-    const pizarraDibujo = posicionFigura === 'izquierda' ? 'derecha' : 'izquierda';
-    
-    // Logs de debug para rastrear permisos de dibujo
-    console.log('🎨 startDrawing:', {
-      posicionFigura,
-      clientX: pos.x,
-      canvasWidth: pizarraWidth,
-      permitido: posicionFigura === 'izquierda' ? pos.x >= pizarraWidth : pos.x < pizarraWidth
-    });
-    
-    if (pizarraDibujo === 'izquierda' && pos.x >= pizarraWidth) {
-      console.log('🚫 Dibujo bloqueado: área de referencia');
-      return; // No dibujar en la pizarra derecha si la figura está a la izquierda
-    }
-    if (pizarraDibujo === 'derecha' && pos.x < pizarraWidth) {
-      console.log('🚫 Dibujo bloqueado: área de referencia');
-      return; // No dibujar en la pizarra izquierda si la figura está a la derecha
-    }
-
-    ctx.lineWidth = lineWidth;
-    ctx.strokeStyle = color;
-  // Separar claramente el trazo del usuario del modelo y otros trazos
-  ctx.beginPath();
-  // Asegurar esquinas y extremos rectos para el trazo del usuario
-  ctx.lineJoin = 'miter';
-  ctx.lineCap = 'butt';
-    ctx.moveTo(pos.x, pos.y);
-    coordsRef.current = [pos];
+      // Iniciar un nuevo trazo en estado; la redibujada ocurre en useEffect
+    setUserStrokes(prev => [...prev, [pos]]);
+    // Capturar eventos de puntero incluso si salen del canvas mientras está presionado
+    try {
+      (e.target as HTMLCanvasElement).setPointerCapture?.(e.pointerId);
+      lastPointerIdRef.current = e.pointerId;
+    } catch {}
     setIsDrawing(true);
   };
 
   const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (penModeActive && e.pointerType !== 'pen') {
-      if (isDrawing) {
-        stopDrawing();
-      }
-      return;
-    }
-
-    if (!isDrawing || !ctxRef.current) return;
+    e.preventDefault();
+  if (!isDrawing || !drawCtxRef.current) return;
     const pos = getExactPos(e);
-    const ctx = ctxRef.current;
-    const prev = coordsRef.current[coordsRef.current.length - 1];
-    if (prev) {
-      const midX = (prev.x + pos.x) / 2;
-      const midY = (prev.y + pos.y) / 2;
-      ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
-      ctx.stroke();
-    }
-    coordsRef.current.push(pos);
+    // Añadir punto al último trazo en estado
+    setUserStrokes(prev => {
+      if (prev.length === 0) return [[pos]];
+      const copy = prev.map(stroke => stroke.slice());
+      copy[copy.length - 1].push(pos);
+      return copy;
+    });
   };
 
   const stopDrawing = () => {
-    if (cerrarTrazo) ctxRef.current?.closePath();
+  // El cierre del path se maneja en el redibujado; aquí solo detenemos la interacción
     setIsDrawing(false);
+    try {
+      if (lastPointerIdRef.current != null) {
+        drawCanvasRef.current?.releasePointerCapture?.(lastPointerIdRef.current);
+        lastPointerIdRef.current = null;
+      }
+    } catch {}
     
-    // Enviar todas las coordenadas - la evaluación se encargará de filtrar
-    if (onFinishDraw) onFinishDraw(coordsRef.current);
+    // Enviar las coordenadas del último trazo finalizado
+    if (onFinishDraw) {
+      const lastStroke = userStrokes[userStrokes.length - 1] || [];
+      onFinishDraw(lastStroke);
+    }
   };
 
   return (
@@ -300,15 +340,32 @@ const DoblePizarra = forwardRef(({
         </button>
       )}
       
+      {/* Capa modelo */}
       <canvas
-        ref={canvasRef}
-        onPointerDown={startDrawing}
-        onPointerMove={draw}
-        onPointerUp={stopDrawing}
+        ref={modelCanvasRef}
         style={{
+          position: 'absolute',
+          inset: 0,
           width: '100vw',
           height: '100vh',
           background,
+          display: 'block'
+        }}
+        aria-hidden
+      />
+      {/* Capa dibujo usuario */}
+      <canvas
+        ref={drawCanvasRef}
+        onPointerDown={startDrawing}
+        onPointerMove={draw}
+        onPointerUp={stopDrawing}
+        onPointerLeave={stopDrawing}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100vw',
+          height: '100vh',
+          background: 'transparent',
           touchAction: 'none',
           display: 'block'
         }}
