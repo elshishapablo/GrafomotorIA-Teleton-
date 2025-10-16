@@ -12,6 +12,7 @@ import toque from '../../assets/ejercicios/toque-secuencial.png';
 import seleccion from '../../assets/ejercicios/seleccion-guiada.png';
 import conexiones from '../../assets/ejercicios/conexiones.png';
 import coordinacion from '../../assets/ejercicios/coordinacion-motriz.png';
+import percepcion from '../../assets/ejercicios/percepcion-visual.png';
 
 const actividades = [
   { nombre: 'Copia de Figuras', icono: figura, categoria: 'Motricidad Fina', ruta: '/figuras' },
@@ -20,6 +21,7 @@ const actividades = [
   { nombre: 'Selección Guiada', icono: seleccion, categoria: 'Visomotor' },
   { nombre: 'Conexiones', icono: conexiones, categoria: 'Motricidad Fina' },
   { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion-motriz/nivel1/lineas_horizontales' },
+  { nombre: 'Percepción Visual', icono: percepcion, categoria: 'Visomotor', ruta: '/percepcion-visual' },
   { nombre: 'VMI – Copia (Parte 1)', icono: figura, categoria: 'Visomotor', ruta: '/actividad/vmi/parte1/7' },
 ];
 
