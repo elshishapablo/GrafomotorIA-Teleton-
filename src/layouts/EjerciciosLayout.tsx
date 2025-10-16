@@ -13,6 +13,7 @@ const EJERCICIOS_PATHS = [
   "/trazados",
   "/trazado-guiado",
   "/coordinacion-motriz",
+  "/percepcion-visual",
 ];
 
 function useConfirmExit(message: string) {
