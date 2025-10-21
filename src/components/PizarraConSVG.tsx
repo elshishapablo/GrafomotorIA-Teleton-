@@ -9,6 +9,7 @@ interface PizarraConSVGProps {
   lineWidth?: number;
   colorModelo?: string;
   grosorModelo?: number;
+  grosorLineaCoordenadas?: number;
   rellenarModelo?: boolean;
   cerrarTrazo?: boolean;
   suavizarModelo?: boolean;
@@ -23,6 +24,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
   lineWidth = 2,
   colorModelo = '#aaaaaa',
   grosorModelo = 2,
+  grosorLineaCoordenadas,
   rellenarModelo = false,
   cerrarTrazo = false,
   suavizarModelo = false
@@ -64,75 +66,200 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
     
     console.log('🔍 DIBUJANDO SVG - Start:', startPoint, 'End:', endPoint);
     
-    // SIMPLIFICAR: SIEMPRE dibujar SVG diagonal
+    // Detectar el tipo de forma basado en las coordenadas
+    // Las líneas simples tienen pocos puntos, las formas complejas tienen muchos
+    const esFormaCerrada = coordsTransformadas.length > 200; // Círculos y cuadrados tienen muchos puntos
+    const esFormaX = coordsTransformadas.length > 50 && coordsTransformadas.length < 200; // Línea X tiene puntos intermedios
+    
+    console.log('🔍 SVG - Forma cerrada:', esFormaCerrada, 'Forma X:', esFormaX);
+    
     const deltaX = Math.abs(endPoint.x - startPoint.x);
     const deltaY = Math.abs(endPoint.y - startPoint.y);
     const longitud = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
     const angulo = Math.atan2(endPoint.y - startPoint.y, endPoint.x - startPoint.x);
     
-    console.log('🔍 SVG DIAGONAL FORZADO - Longitud:', longitud, 'Ángulo:', angulo * 180 / Math.PI, '°');
-    
     const radioCirculo = 15;
     const separacionCirculos = 3;
     const barraWidth = 50;
-    const barraLength = longitud + 60;
-    const centroX = (startPoint.x + endPoint.x) / 2;
-    const centroY = (startPoint.y + endPoint.y) / 2;
     
-    console.log('🔍 SVG DIAGONAL - Centro:', centroX, centroY, 'BarraLength:', barraLength);
+    if (esFormaCerrada) {
+      // Para círculos y cuadrados: crear una forma que siga el contorno
+      console.log('🔍 SVG - Dibujando forma cerrada...');
+      
+      // Calcular el centro y dimensiones de la forma
+      const centroX = coordsTransformadas.reduce((sum, p) => sum + p.x, 0) / coordsTransformadas.length;
+      const centroY = coordsTransformadas.reduce((sum, p) => sum + p.y, 0) / coordsTransformadas.length;
+      
+      // Calcular el radio promedio de la forma
+      const radios = coordsTransformadas.map(p => 
+        Math.sqrt((p.x - centroX) ** 2 + (p.y - centroY) ** 2)
+      );
+      const radioPromedio = radios.reduce((sum, r) => sum + r, 0) / radios.length;
+      const radioExpandido = radioPromedio + 30; // Expandir un poco
+      
+      console.log('🔍 SVG - Centro:', centroX, centroY, 'Radio:', radioPromedio, 'Expandido:', radioExpandido);
+      
+      // Dibujar forma de fondo (círculo exterior)
+      ctx.beginPath();
+      ctx.arc(centroX, centroY, radioExpandido, 0, 2 * Math.PI);
+      ctx.fillStyle = '#e0e0e0';
+      ctx.fill();
+      
+      // Dibujar círculo blanco en el medio para efecto 2D
+      ctx.beginPath();
+      ctx.arc(centroX, centroY, radioExpandido - 40, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      
+      // Dibujar línea azul punteada siguiendo el contorno
+      ctx.beginPath();
+      ctx.setLineDash([15, 6]);
+      ctx.arc(centroX, centroY, radioExpandido - 20, 0, 2 * Math.PI);
+      ctx.strokeStyle = '#0066ff';
+      ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // Dibujar círculos en posiciones estratégicas (arriba y abajo)
+      ctx.beginPath();
+      ctx.arc(centroX, centroY - radioExpandido + 20, radioCirculo, 0, 2 * Math.PI);
+      ctx.fillStyle = '#000000';
+      ctx.fill();
+      
+      ctx.beginPath();
+      ctx.arc(centroX, centroY + radioExpandido - 20, radioCirculo, 0, 2 * Math.PI);
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fill();
+      
+    } else if (esFormaX) {
+      // Para línea X: dibujar dos barras que se cruzan
+      console.log('🔍 SVG - Dibujando forma X...');
+      
+      // Calcular el centro de la X
+      const centroX = coordsTransformadas.reduce((sum, p) => sum + p.x, 0) / coordsTransformadas.length;
+      const centroY = coordsTransformadas.reduce((sum, p) => sum + p.y, 0) / coordsTransformadas.length;
+      
+      // Calcular la longitud promedio de las diagonales
+      const distancias = coordsTransformadas.map(p => 
+        Math.sqrt((p.x - centroX) ** 2 + (p.y - centroY) ** 2)
+      );
+      const longitudPromedio = Math.max(...distancias) * 2;
+      
+      console.log('🔍 SVG X - Centro:', centroX, centroY, 'Longitud:', longitudPromedio);
+      
+      // Primera diagonal (de arriba-izquierda a abajo-derecha)
+      ctx.save();
+      ctx.translate(centroX, centroY);
+      ctx.rotate(Math.PI / 4); // 45 grados
+      
+      const barraLength = longitudPromedio;
+      
+      // Barra gris
+      ctx.beginPath();
+      ctx.roundRect(-barraLength/2, -barraWidth/2, barraLength, barraWidth, barraWidth / 2);
+      ctx.fillStyle = '#e0e0e0';
+      ctx.fill();
+      
+      // Línea azul
+      ctx.beginPath();
+      ctx.setLineDash([15, 6]);
+      ctx.moveTo(-barraLength/2 + radioCirculo + separacionCirculos, 0);
+      ctx.lineTo(barraLength/2 - radioCirculo - separacionCirculos, 0);
+      ctx.strokeStyle = '#0066ff';
+      ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      ctx.restore();
+      
+      // Segunda diagonal (de arriba-derecha a abajo-izquierda)
+      ctx.save();
+      ctx.translate(centroX, centroY);
+      ctx.rotate(-Math.PI / 4); // -45 grados
+      
+      // Barra gris
+      ctx.beginPath();
+      ctx.roundRect(-barraLength/2, -barraWidth/2, barraLength, barraWidth, barraWidth / 2);
+      ctx.fillStyle = '#e0e0e0';
+      ctx.fill();
+      
+      // Línea azul
+      ctx.beginPath();
+      ctx.setLineDash([15, 6]);
+      ctx.moveTo(-barraLength/2 + radioCirculo + separacionCirculos, 0);
+      ctx.lineTo(barraLength/2 - radioCirculo - separacionCirculos, 0);
+      ctx.strokeStyle = '#0066ff';
+      ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      ctx.restore();
+      
+      // Círculos en las esquinas de la X
+      const radioX = longitudPromedio / 2;
+      ctx.beginPath();
+      ctx.arc(centroX - radioX, centroY - radioX, radioCirculo, 0, 2 * Math.PI);
+      ctx.fillStyle = '#000000';
+      ctx.fill();
+      
+      ctx.beginPath();
+      ctx.arc(centroX + radioX, centroY + radioX, radioCirculo, 0, 2 * Math.PI);
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fill();
+      
+    } else {
+      // Para líneas simples: comportamiento original (SIN CAMBIOS)
+      console.log('🔍 SVG - Dibujando línea simple (comportamiento original)...');
+      
+      const barraLength = longitud + 60;
+      const centroX = (startPoint.x + endPoint.x) / 2;
+      const centroY = (startPoint.y + endPoint.y) / 2;
+      
+      // Guardar el estado del canvas
+      ctx.save();
+      
+      // Rotar el canvas para la barra diagonal
+      ctx.translate(centroX, centroY);
+      ctx.rotate(angulo);
+      
+      // Dibujar sombra de la barra diagonal
+      ctx.beginPath();
+      ctx.roundRect(-barraLength/2 + 2, -barraWidth/2 + 2, barraLength, barraWidth, barraWidth / 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+      ctx.fill();
+      
+      // Dibujar barra gris diagonal con esquinas redondeadas
+      ctx.beginPath();
+      ctx.roundRect(-barraLength/2, -barraWidth/2, barraLength, barraWidth, barraWidth / 2);
+      ctx.fillStyle = '#e0e0e0';
+      ctx.fill();
+      
+      // Dibujar línea azul punteada diagonal
+      ctx.beginPath();
+      ctx.setLineDash([15, 6]);
+      ctx.moveTo(-longitud/2 + radioCirculo + separacionCirculos, 0);
+      ctx.lineTo(longitud/2 - radioCirculo - separacionCirculos, 0);
+      ctx.strokeStyle = '#0066ff';
+      ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // Restaurar el estado del canvas
+      ctx.restore();
+      
+      // Dibujar círculos en las posiciones originales (POR ENCIMA de la barra)
+      ctx.beginPath();
+      ctx.arc(startPoint.x, startPoint.y, radioCirculo, 0, 2 * Math.PI);
+      ctx.fillStyle = '#000000';
+      ctx.fill();
+      
+      ctx.beginPath();
+      ctx.arc(endPoint.x, endPoint.y, radioCirculo, 0, 2 * Math.PI);
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fill();
+    }
     
-    // Guardar el estado del canvas
-    ctx.save();
-    
-    // Rotar el canvas para la barra diagonal
-    ctx.translate(centroX, centroY);
-    ctx.rotate(angulo);
-    
-    console.log('🔍 SVG DIAGONAL - Canvas rotado, dibujando barra...');
-    
-    // Dibujar sombra de la barra diagonal
-    ctx.beginPath();
-    ctx.roundRect(-barraLength/2 + 2, -barraWidth/2 + 2, barraLength, barraWidth, barraWidth / 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
-    ctx.fill();
-    
-    // Dibujar barra gris diagonal con esquinas redondeadas
-    ctx.beginPath();
-    ctx.roundRect(-barraLength/2, -barraWidth/2, barraLength, barraWidth, barraWidth / 2);
-    ctx.fillStyle = '#e0e0e0';
-    ctx.fill();
-    
-    console.log('🔍 SVG DIAGONAL - Barra dibujada, dibujando línea azul...');
-    
-    // Dibujar línea azul punteada diagonal
-    ctx.beginPath();
-    ctx.setLineDash([15, 6]);
-    ctx.moveTo(-longitud/2 + radioCirculo + separacionCirculos, 0);
-    ctx.lineTo(longitud/2 - radioCirculo - separacionCirculos, 0);
-    ctx.strokeStyle = '#0066ff';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-    ctx.setLineDash([]);
-    
-    console.log('🔍 SVG DIAGONAL - Línea azul dibujada, restaurando canvas...');
-    
-    // Restaurar el estado del canvas
-    ctx.restore();
-    
-    console.log('🔍 SVG DIAGONAL - Dibujando círculos...');
-    
-    // Dibujar círculos en las posiciones originales (POR ENCIMA de la barra)
-    ctx.beginPath();
-    ctx.arc(startPoint.x, startPoint.y, radioCirculo, 0, 2 * Math.PI);
-    ctx.fillStyle = '#000000';
-    ctx.fill();
-    
-    ctx.beginPath();
-    ctx.arc(endPoint.x, endPoint.y, radioCirculo, 0, 2 * Math.PI);
-    ctx.fillStyle = '#f5f5f5';
-    ctx.fill();
-    
-    console.log('✅ SVG DIAGONAL COMPLETADO');
+    console.log('✅ SVG COMPLETADO');
   };
 
   const drawModeloCentrado = (ctx: CanvasRenderingContext2D) => {
@@ -196,7 +323,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
     }
 
     ctx.strokeStyle = colorModelo;
-    ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
+    ctx.lineWidth = (grosorLineaCoordenadas || grosorModelo) * (window.devicePixelRatio || 1);
     ctx.stroke();
 
     // Dibujar SVG DESPUÉS (por encima de la línea de coordenadas)

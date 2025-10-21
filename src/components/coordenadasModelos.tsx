@@ -810,9 +810,38 @@ export const modeloLineasDiagonales: [number, number][] = (() => {
 
 
 
+// Modelos para los nuevos ejercicios de coordinación motriz
+export const modeloLineaX: [number, number][] = (() => {
+  const puntos: [number, number][] = [];
+  const centroX = 300;
+  const centroY = 300;
+  const radio = 100;
+  
+  // Primera diagonal: de arriba-izquierda a abajo-derecha
+  const diagonal1 = interpolarLinea(
+    [centroX - radio, centroY - radio], 
+    [centroX + radio, centroY + radio], 
+    30
+  );
+  puntos.push(...diagonal1);
+  
+  // Segunda diagonal: de abajo-izquierda a arriba-derecha
+  const diagonal2 = interpolarLinea(
+    [centroX - radio, centroY + radio], 
+    [centroX + radio, centroY - radio], 
+    30
+  );
+  puntos.push(...diagonal2);
+  
+  return puntos;
+})();
+
 // Mapa de modelos para coordinación motriz
 export const modelosCoordinacion: Record<string, [number, number][]> = {
   lineas_horizontales: modeloLineasHorizontales,
   lineas_verticales: modeloLineasVerticales,
   lineas_diagonales: modeloLineasDiagonales,
+  circulo: modeloCirculo,
+  // cuadrado: modeloCuadrado, // Temporalmente deshabilitado
+  // linea_x: modeloLineaX, // Temporalmente deshabilitado
 };
