@@ -63,7 +63,19 @@ const CoordinacionMotriz: React.FC = () => {
   }, [modelo]);
 
   // Función para cambiar el tipo de línea
-  const cambiarTipoLinea = (nuevoEjercicio: string) => {
+  const cambiarTipoLinea = async (nuevoEjercicio: string) => {
+    // Guardar la evaluación actual antes de cambiar
+    if (coords.length > 20 && puntuacion !== null) {
+      await guardarCoordenadas();
+    }
+    
+    // Limpiar evaluación al cambiar de ejercicio
+    setPuntuacion(null);
+    setCoords([]);
+    setPrecisiones([]);
+    setPuntuacionesUsuario([]);
+    setAnalisisChatGPT(null);
+    setResetKey(prev => prev + 1);
     navigate(`/coordinacion-motriz/nivel${nivelNumero}/${nuevoEjercicio}`);
   };
 
@@ -268,6 +280,7 @@ const CoordinacionMotriz: React.FC = () => {
         lineWidth={grosorLinea}
         colorModelo="#aaaaaa"
         grosorModelo={10}
+        grosorLineaCoordenadas={50} // Grosor específico para CoordinacionMotriz
         rellenarModelo={false}
         cerrarTrazo={false}
         suavizarModelo={true}
@@ -336,6 +349,7 @@ const CoordinacionMotriz: React.FC = () => {
         </div>
       )}
 
+      {/* Temporalmente deshabilitado - contenedor de información detallada
       {analisisChatGPT && (
         <AnalisisChatGPT
           puntuacion={analisisChatGPT.puntuacion}
@@ -348,6 +362,7 @@ const CoordinacionMotriz: React.FC = () => {
           fortalezas={analisisChatGPT.fortalezas}
         />
       )}
+      */}
 
       {/* Evaluación IA */}
       {mostrarEvaluacionIA && modeloTransformado.length > 0 && (

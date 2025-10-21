@@ -9,6 +9,7 @@ interface PizarraConSVGProps {
   lineWidth?: number;
   colorModelo?: string;
   grosorModelo?: number;
+  grosorLineaCoordenadas?: number; 
   rellenarModelo?: boolean;
   cerrarTrazo?: boolean;
   suavizarModelo?: boolean;
@@ -23,6 +24,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
   lineWidth = 2,
   colorModelo = '#aaaaaa',
   grosorModelo = 2,
+  grosorLineaCoordenadas,
   rellenarModelo = false,
   cerrarTrazo = false,
   suavizarModelo = false
@@ -110,7 +112,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
     ctx.moveTo(-longitud/2 + radioCirculo + separacionCirculos, 0);
     ctx.lineTo(longitud/2 - radioCirculo - separacionCirculos, 0);
     ctx.strokeStyle = '#0066ff';
-    ctx.lineWidth = 8;
+    ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
     ctx.stroke();
     ctx.setLineDash([]);
     
@@ -196,7 +198,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
     }
 
     ctx.strokeStyle = colorModelo;
-    ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
+    ctx.lineWidth = (grosorLineaCoordenadas || grosorModelo) * (window.devicePixelRatio || 1);
     ctx.stroke();
 
     // Dibujar SVG DESPUÉS (por encima de la línea de coordenadas)
