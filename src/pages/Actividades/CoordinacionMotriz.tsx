@@ -19,6 +19,9 @@ const nombresBonitos: Record<string, string> = {
   lineas_horizontales: 'Líneas Horizontales',
   lineas_verticales: 'Líneas Verticales',
   lineas_diagonales: 'Líneas Diagonales',
+  circulo: 'Círculo',
+  // cuadrado: 'Cuadrado', // Temporalmente deshabilitado
+  // linea_x: 'Línea en X', // Temporalmente deshabilitado
   curvas_suaves: 'Curvas Suaves',
   zigzag: 'Zigzag',
   espiral_simple: 'Espiral Simple',
@@ -47,9 +50,9 @@ const CoordinacionMotriz: React.FC = () => {
   const [mostrarModalActualizacion, setMostrarModalActualizacion] = useState(false);
 
   const ejerciciosNivel: Record<number, string[]> = {
-    1: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales'],
-    2: ['lineas_verticales', 'lineas_diagonales'],
-    3: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales'],
+    1: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales', 'circulo'],
+    2: ['lineas_verticales', 'lineas_diagonales', 'circulo'],
+    3: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales', 'circulo'],
   };
 
   const nivelNumero = Number((nivel || '').replace(/[^\d]/g, ''));
@@ -62,8 +65,21 @@ const CoordinacionMotriz: React.FC = () => {
     }
   }, [modelo]);
 
+
   // Función para cambiar el tipo de línea
-  const cambiarTipoLinea = (nuevoEjercicio: string) => {
+  const cambiarTipoLinea = async (nuevoEjercicio: string) => {
+    // Guardar la evaluación actual antes de cambiar
+    if (coords.length > 20 && puntuacion !== null) {
+      await guardarCoordenadas();
+    }
+    
+    // Limpiar evaluación al cambiar de ejercicio
+    setPuntuacion(null);
+    setCoords([]);
+    setPrecisiones([]);
+    setPuntuacionesUsuario([]);
+    setAnalisisChatGPT(null);
+    setResetKey(prev => prev + 1);
     navigate(`/coordinacion-motriz/nivel${nivelNumero}/${nuevoEjercicio}`);
   };
 
@@ -188,6 +204,8 @@ const CoordinacionMotriz: React.FC = () => {
     } else if (ejercicio === 'lineas_verticales') {
       return 'Ir a Diagonales';
     } else if (ejercicio === 'lineas_diagonales') {
+      return 'Ir a Círculo';
+    } else if (ejercicio === 'circulo') {
       return 'Finalizar';
     }
     return 'Siguiente';
@@ -253,6 +271,24 @@ const CoordinacionMotriz: React.FC = () => {
         >
           Líneas Diagonales
         </button>
+        <button 
+          className={ejercicio === 'circulo' ? 'actual' : ''}
+          onClick={() => cambiarTipoLinea('circulo')}
+        >
+          Círculo
+        </button>
+        {/* <button 
+          className={ejercicio === 'cuadrado' ? 'actual' : ''}
+          onClick={() => cambiarTipoLinea('cuadrado')}
+        >
+          Cuadrado
+        </button>
+        <button 
+          className={ejercicio === 'linea_x' ? 'actual' : ''}
+          onClick={() => cambiarTipoLinea('linea_x')}
+        >
+          Línea en X
+        </button> */}
       </div>
 
       <PizarraConSVG
@@ -268,6 +304,7 @@ const CoordinacionMotriz: React.FC = () => {
         lineWidth={grosorLinea}
         colorModelo="#aaaaaa"
         grosorModelo={10}
+        grosorLineaCoordenadas={20} // Grosor específico para CoordinacionMotriz
         rellenarModelo={false}
         cerrarTrazo={false}
         suavizarModelo={true}
@@ -336,6 +373,7 @@ const CoordinacionMotriz: React.FC = () => {
         </div>
       )}
 
+      {/* Temporalmente deshabilitado - contenedor de información detallada
       {analisisChatGPT && (
         <AnalisisChatGPT
           puntuacion={analisisChatGPT.puntuacion}
@@ -348,6 +386,7 @@ const CoordinacionMotriz: React.FC = () => {
           fortalezas={analisisChatGPT.fortalezas}
         />
       )}
+      */}
 
       {/* Evaluación IA */}
       {mostrarEvaluacionIA && modeloTransformado.length > 0 && (
