@@ -7,7 +7,6 @@ import DoblePizarra from '../../components/DoblePizarra';
 import { modelos } from '../../components/coordenadasModelos';
 import type { EvaluacionEscala } from '../../models/EvaluacionEscala';
 import { crearEvaluacionEscala } from '../../services/evaluacionEscalaService';
-import Stars from '../../components/Stars';
 import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
@@ -673,7 +672,6 @@ const CopiaFigura: React.FC = () => {
       {/* 👇 JSX MODIFICADO PARA USAR LA CLASE Y MENSAJE DINÁMICOS */}
       {puntuacion !== null && (
         <div className={`resultado-box ${getColorClass(puntuacion)}`}>
-          <Stars porcentaje={puntuacion} />
           <div className="resultado-mensaje">{getMensaje(puntuacion)}</div>
         </div>
       )}

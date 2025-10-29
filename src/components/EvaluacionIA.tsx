@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { iaService } from '../services/iaService';
 import './EvaluacionIA.css';
-import { useStar } from "../context/StarContext";
 
 interface EvaluacionIAProps {
   coordenadasModelo: Array<{ x: number; y: number }>;
@@ -21,7 +20,7 @@ const EvaluacionIA: React.FC<EvaluacionIAProps> = ({
   onAceptarEvaluacion
 }) => {
 
-  const { numStars } = useStar();
+  // Eliminado sistema de estrellas heredado
 
   const [isLoading, setIsLoading] = useState(true);
   const [evaluacion, setEvaluacion] = useState<{
@@ -75,21 +74,7 @@ const EvaluacionIA: React.FC<EvaluacionIAProps> = ({
     }
   };
 
-  const renderizarEstrellas = (numero: number) => {
-    console.log('🔍 EvaluacionIA - Renderizando estrellas:', numero);
-    const estrellas = [];
-    for (let i = 1; i <= 5; i++) {
-      estrellas.push(
-        <span
-          key={i}
-          className={`evaluacion-ia-estrella ${i <= numero ? '' : 'vacia'}`}
-        >
-          ★
-        </span>
-      );
-    }
-    return estrellas;
-  };
+  // Eliminada representación de estrellas
 
   const manejarAceptar = () => {
     if (evaluacion) {
@@ -164,14 +149,7 @@ const EvaluacionIA: React.FC<EvaluacionIAProps> = ({
         </div>
         
         <div className="evaluacion-ia-body">
-          {/* Estrellas de la IA */}
-          <div className="evaluacion-ia-estrellas">
-            {renderizarEstrellas(numStars)}
-          </div>
-          
-          <div className="evaluacion-ia-puntuacion">
-            {numStars}/5 Estrellas
-          </div>
+          {/* Se eliminó la visualización de estrellas */}
 
           {/* Información de la evaluación IA */}
           <div style={{ 
