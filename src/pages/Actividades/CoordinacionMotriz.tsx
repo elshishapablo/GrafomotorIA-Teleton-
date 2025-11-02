@@ -1,304 +1,239 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useGlobalPaciente } from '../../context/PacienteContext';
+import { crearEvaluacionEscala } from '../../services/evaluacionEscalaService';
+import { evaluarTrazadoGuiado } from '../../utils/evaluacionSimple';
+import type { EvaluacionEscala } from '../../models/EvaluacionEscala';
+
+// Hooks y Configuración
+import { useCoordinacionEjercicio } from '../../hooks/useCoordinacionEjercicio';
+
+// Componentes
 import PizarraConSVG from '../../components/PizarraConSVG';
-import { modelosCoordinacion } from '../../components/coordenadasModelos';
 import Stars from '../../components/Stars';
 import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
 import IconoIA from '../../components/IconoIA';
-import { evaluarTrazadoGuiado } from '../../utils/evaluacionSimple';
 import { ModalActualizacion } from '../../components/ModalActualizacion';
-import AnalisisChatGPT from '../../components/AnalisisChatGPT';
-import { useGlobalPaciente } from '../../context/PacienteContext';
-import { crearEvaluacionEscala } from '../../services/evaluacionEscalaService';
-import type { EvaluacionEscala } from '../../models/EvaluacionEscala';
-import './CopiaFigura.css'; // Reutilizar el CSS de CopiaFigura
 
-const nombresBonitos: Record<string, string> = {
-  lineas_horizontales: 'Líneas Horizontales',
-  lineas_verticales: 'Líneas Verticales',
-  lineas_diagonales: 'Líneas Diagonales',
-  circulo: 'Círculo',
-  // cuadrado: 'Cuadrado', // Temporalmente deshabilitado
-  // linea_x: 'Línea en X', // Temporalmente deshabilitado
-  curvas_suaves: 'Curvas Suaves',
-  zigzag: 'Zigzag',
-  espiral_simple: 'Espiral Simple',
-  laberinto_basico: 'Laberinto Básico',
-  figuras_geometricas: 'Figuras Geométricas',
-  patrones_complejos: 'Patrones Complejos'
-};
+// Estilos (asegúrate que aquí estén las nuevas clases)
+import './CopiaFigura.css'; 
 
+// Constantes
+const MIN_COORDS_PARA_EVALUAR = 20;
+
+/**
+ * Página del ejercicio de Coordinación Motriz.
+ * * Refactorizada para usar el hook 'useCoordinacionEjercicio' que encapsula
+ * la lógica de negocio, navegación y configuración.
+ */
 const CoordinacionMotriz: React.FC = () => {
-  const { id } = useGlobalPaciente();
-  const { nivel, ejercicio } = useParams();
-  const navigate = useNavigate();
-  const modelo = modelosCoordinacion[ejercicio || ''];
+  const { id: pacienteId } = useGlobalPaciente();
+  
+  // El hook personalizado maneja toda la lógica de URL, config y navegación
+  const {
+    nivelNumero,
+    ejercicioId,
+    ejercicioActual,
+    modelo,
+    ejerciciosDelNivel,
+    cambiarEjercicio,
+    irASiguienteEjercicio,
+    navigate,
+  } = useCoordinacionEjercicio();
 
+  // --- Estado de la UI ---
   const [coords, setCoords] = useState<{ x: number; y: number }[]>([]);
   const [modeloTransformado, setModeloTransformado] = useState<{ x: number; y: number }[]>([]);
   const [puntuacion, setPuntuacion] = useState<number | null>(null);
   const [grosorLinea, setGrosorLinea] = useState(4);
-  const [precisiones, setPrecisiones] = useState<number[]>([]);
-  const [resetKey, setResetKey] = useState(0);
+  const [resetKey, setResetKey] = useState(0); // Para forzar reinicio de la pizarra
+
+  // --- Estado de Evaluación ---
+  const [precisionMedica, setPrecisionMedica] = useState(0); // Puntuación para la BD
+  const [puntuacionesUsuario, setPuntuacionesUsuario] = useState<number[]>([]); // Para el resumen
+  // Eliminado analisisIA no utilizado
+  
+  // --- Estado de Modales ---
   const [mostrarEvaluacionIA, setMostrarEvaluacionIA] = useState(false);
-  const [, setPuntuacionIA] = useState<number | null>(null);
   const [mostrarResumenIA, setMostrarResumenIA] = useState(false);
-  const [puntuacionesUsuario, setPuntuacionesUsuario] = useState<number[]>([]);
-  const [analisisChatGPT, setAnalisisChatGPT] = useState<any>(null);
   const [mostrarModalActualizacion, setMostrarModalActualizacion] = useState(false);
 
-  const ejerciciosNivel: Record<number, string[]> = {
-    1: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales', 'circulo'],
-    2: ['lineas_verticales', 'lineas_diagonales', 'circulo'],
-    3: ['lineas_horizontales', 'lineas_verticales', 'lineas_diagonales', 'circulo'],
-  };
-
-  const nivelNumero = Number((nivel || '').replace(/[^\d]/g, ''));
-  const ejercicios = ejerciciosNivel[nivelNumero] || [];
-  const actualIndex = ejercicios.indexOf(ejercicio || '');
-
+  // Valida que el modelo exista al cargar
   useEffect(() => {
     if (!modelo || modelo.length === 0) {
-      alert('❌ Modelo no encontrado');
+      console.error(`Modelo no encontrado para el ejercicio: ${ejercicioId}`);
+      // Opcional: navegar a una página de error o al menú
     }
-  }, [modelo]);
+  }, [modelo, ejercicioId]);
 
-
-  // Función para cambiar el tipo de línea
-  const cambiarTipoLinea = async (nuevoEjercicio: string) => {
-    // Guardar la evaluación actual antes de cambiar
-    if (coords.length > 20 && puntuacion !== null) {
-      await guardarCoordenadas();
-    }
-    
-    // Limpiar evaluación al cambiar de ejercicio
+  /**
+   * Reinicia el estado local para un nuevo dibujo o ejercicio.
+   */
+  const reiniciarEjercicio = useCallback(() => {
     setPuntuacion(null);
     setCoords([]);
-    setPrecisiones([]);
-    setPuntuacionesUsuario([]);
-    setAnalisisChatGPT(null);
+    setPrecisionMedica(0);
     setResetKey(prev => prev + 1);
-    navigate(`/coordinacion-motriz/nivel${nivelNumero}/${nuevoEjercicio}`);
-  };
+  }, []);
 
-
-  // Función para obtener todas las coordenadas (ya no hay división de pantalla)
-  const obtenerCoordenadasCompletas = (coords: { x: number; y: number }[]) => {
-    return coords;
-  };
-
-  // Función para escalar coordenadas del usuario (pizarra completa)
-  const escalarCoordenadasUsuario = (coords: { x: number; y: number }[]) => {
-    if (coords.length === 0 || modeloTransformado.length === 0) return [];
-    
-    // En pizarra completa, no hay offset necesario
-    return coords;
-  };
-
-  // Función async separada para evaluar coordenadas
-  const evaluarCoordenadas = async () => {
-    if (coords.length > 20 && modeloTransformado.length > 0) {
-      const coordsFiltradas = obtenerCoordenadasCompletas(coords);
-      const coordsEscaladas = escalarCoordenadasUsuario(coordsFiltradas);
-      
-      if (coordsEscaladas.length > 10) {
-        await calcularPrecision(coordsEscaladas, modeloTransformado);
-      } else {
-        setPuntuacion(null);
-      }
-    } else {
-      setPuntuacion(null);
-    }
-  };
-
-  useEffect(() => {
-    evaluarCoordenadas();
-  }, [coords, modeloTransformado]);
-
-  const calcularPrecision = async (
-    usuario: { x: number; y: number }[],
-    modelo: { x: number; y: number }[]
-  ) => {
-    try {
-      // Usar evaluación de TrazadoGuiado (más amigable y pasiva)
-      const puntuacionLocal = evaluarTrazadoGuiado(usuario, modelo, ejercicio);
-      const puntuacionMedica = evaluarTrazadoGuiado(usuario, modelo, ejercicio);
-      
-      setPuntuacion(puntuacionLocal);
-      setPrecisiones(prev => [...prev, puntuacionMedica]);
-      setPuntuacionesUsuario(prev => [...prev, puntuacionLocal]);
-      
-      const analisisCompleto = {
-        puntuacion: puntuacionLocal,
-        analisis: `Evaluación amigable para ${ejercicio}`,
-        formaDetectada: ejercicio,
-        precision: puntuacionMedica / 100,
-        cobertura: puntuacionLocal / 100,
-        sugerencias: ['¡Excelente intento! Continúa practicando'],
-        errores: [],
-        fortalezas: ['Buen trabajo en la coordinación motriz']
-      };
-      
-      setAnalisisChatGPT(analisisCompleto);
-    } catch (error) {
-      console.error('❌ Error en evaluación CoordinacionMotriz:', error);
-      setPuntuacion(null);
-    }
-  };
-
-  const guardarCoordenadas = async () => {
-    if (!ejercicio || !nivel || puntuacion === null) return;
+  /**
+   * Guarda la evaluación actual en la base de datos.
+   */
+const guardarCoordenadas = useCallback(async () => {
+    if (!ejercicioActual || puntuacion === null || !pacienteId) return;
 
     try {
-      const formateado = coords.map(p => `[${Math.round(p.x)}, ${Math.round(p.y)}]`).join(',\n');
-      const contenido = `[\n${formateado}\n]`;
-      const jsonData = JSON.parse(contenido);
-
-      const puntuacionMedica = precisiones[precisiones.length - 1] || 0;
+      // --- INICIO DE LA CORRECCIÓN ---
+      // Convierte [{x: 10, y: 20}, ...] a [[10, 20], ...]
+      // que es el formato que tu backend parece esperar.
+      const resultadoParaBackend = coords.map(p => [Math.round(p.x), Math.round(p.y)]);
+      // --- FIN DE LA CORRECCIÓN ---
 
       const datos: EvaluacionEscala = {
         fecha: new Date().toISOString().split("T")[0],
         tipo_escala: "coordinacion motriz",
-        resultado: jsonData,
-        puntaje: puntuacionMedica,
-        id_paciente: Number(id),
-        id_ejercicio: actualIndex + 1 + (nivelNumero - 1) * 3
+        // Tipado 'JSON' requiere serializable; usamos stringify/parse como en VMIParte1
+        resultado: JSON.parse(JSON.stringify(resultadoParaBackend)),
+        puntaje: precisionMedica, // Guardamos la puntuación "médica"
+        id_paciente: Number(pacienteId),
+        id_ejercicio: ejercicioActual.dbId, // ID obtenido de la config
       };
 
       console.log('Enviando datos de CoordinacionMotriz:', datos);
+      await crearEvaluacionEscala(datos);
+      console.log("✅ Evaluación MÉDICA creada.");
 
-      const resultado = await crearEvaluacionEscala(datos);
-      console.log("✅ Evaluación MÉDICA creada:", datos);
-      console.log(resultado ? "✅ Coordenadas guardadas" : "❌ Error al guardar");
     } catch (e) {
-      console.error("❌ Error en POST:", e);
+      console.error("❌ Error en POST de guardarCoordenadas:", e);
     }
+  }, [coords, ejercicioActual, pacienteId, puntuacion, precisionMedica]);
+  /**
+   * Cambia al siguiente ejercicio, guardando el progreso actual primero.
+   */
+  const cambiarTipoLinea = async (nuevoEjercicioId: string) => {
+    if (coords.length > MIN_COORDS_PARA_EVALUAR && puntuacion !== null) {
+      await guardarCoordenadas();
+    }
+    
+    // Reinicia el estado y navega
+    reiniciarEjercicio();
+    setPuntuacionesUsuario([]); // Resetea el historial de la sesión
+    cambiarEjercicio(nuevoEjercicioId);
   };
 
-  const siguienteEjercicio = async () => {
-    await guardarCoordenadas();
-    const siguiente = ejercicios[actualIndex + 1];
-    if (siguiente) {
-      setCoords([]);
+  /**
+   * Evalúa el trazado del usuario contra el modelo.
+   */
+  const calcularPrecision = useCallback(() => {
+    if (coords.length < MIN_COORDS_PARA_EVALUAR || modeloTransformado.length === 0 || !ejercicioId) {
       setPuntuacion(null);
-      setResetKey(prev => prev + 1);
-      navigate(`/coordinacion-motriz/nivel${nivelNumero}/${siguiente}`);
-    } else {
+      return;
+    }
+
+    try {
+      // Usamos la misma evaluación para ambas puntuaciones
+      // Aplicamos una regla de "carril" para penalizar salir del camino
+      const puntuacionCalculada = evaluarTrazadoGuiado(
+        coords,
+        modeloTransformado,
+        ejercicioId,
+        { anchoCarrilPx: 25, activarReglaCarril: true }
+      );
+      
+      setPuntuacion(puntuacionCalculada);
+      setPrecisionMedica(puntuacionCalculada); // Asumimos que es la misma por ahora
+      setPuntuacionesUsuario(prev => [...prev, puntuacionCalculada]);
+      
+      // Análisis IA mock removido
+
+    } catch (error) {
+      console.error('❌ Error en calcularPrecision:', error);
+      setPuntuacion(null);
+    }
+  }, [coords, modeloTransformado, ejercicioId]);
+
+  // Hook para re-evaluar cuando el dibujo o el modelo cambian
+  useEffect(() => {
+    calcularPrecision();
+  }, [calcularPrecision]); // Se dispara cuando las dependencias de calcularPrecision cambian
+
+  /**
+   * Guarda el progreso y navega al siguiente ejercicio, o muestra el resumen.
+   */
+  const manejarSiguienteEjercicio = async () => {
+    await guardarCoordenadas();
+    
+    irASiguienteEjercicio(() => {
+      // Esta es la función 'onFinalizar'
       setMostrarResumenIA(true);
-    }
+    });
+    
+    // Reinicia el estado local para el próximo ejercicio (si hay uno)
+    reiniciarEjercicio();
   };
 
-  const promedioUsuario = Math.round(
-    puntuacionesUsuario.reduce((a, b) => a + b, 0) / (puntuacionesUsuario.length || 1)
-  );
+  // --- Helpers de la UI ---
 
-  const anterior = ejercicios[actualIndex - 1];
-  const siguiente = ejercicios[actualIndex + 1];
-  
-  // Determinar el texto del botón según el ejercicio actual
-  const getTextoBoton = () => {
-    if (ejercicio === 'lineas_horizontales') {
-      return 'Ir a Verticales';
-    } else if (ejercicio === 'lineas_verticales') {
-      return 'Ir a Diagonales';
-    } else if (ejercicio === 'lineas_diagonales') {
-      return 'Ir a Círculo';
-    } else if (ejercicio === 'circulo') {
-      return 'Finalizar';
-    }
-    return 'Siguiente';
-  };
+  const promedioUsuario = useMemo(() => 
+    Math.round(
+      puntuacionesUsuario.reduce((a, b) => a + b, 0) / (puntuacionesUsuario.length || 1)
+    ), [puntuacionesUsuario]);
 
-  const getColorClass = (puntaje: number | null) => {
+  const textoBotonSiguiente = ejercicioActual?.siguienteTexto || 'Siguiente';
+
+  const getColorClass = (puntaje: number | null): string => {
     if (puntaje === null) return '';
     if (puntaje >= 80) return 'verde';
     if (puntaje >= 60) return 'amarillo';
     return 'rojo';
   };
 
-  const getMensaje = (puntaje: number | null) => {
-    if (puntaje === null) return '';
+  const getMensaje = (puntaje: number | null): string => {
+    if (puntaje === null) return 'Sigue el trazo...';
     if (puntaje >= 80) return '¡Excelente coordinación!';
     if (puntaje >= 60) return '¡Muy buena coordinación!';
     return '¡Sigue practicando!';
   };
 
   const manejarEvaluarConIA = () => {
-    if (coords.length > 20 && modeloTransformado.length > 0) {
+    if (coords.length > MIN_COORDS_PARA_EVALUAR && modeloTransformado.length > 0) {
       setMostrarEvaluacionIA(true);
     }
   };
 
-  const manejarAceptarEvaluacionIA = (estrellasIA: number) => {
-    setPuntuacionIA(estrellasIA);
-    const nuevaPuntuacion = Math.round((estrellasIA / 5) * 100);
-    setPuntuacion(nuevaPuntuacion);
-  };
-  
+  // --- Renderizado ---
 
   return (
     <div className="figura-wrapper">
       <MenuEjercicio
         onReiniciar={() => {
-          setCoords([]);
-          setPuntuacion(null);
+          reiniciarEjercicio();
           setGrosorLinea(4);
-          setResetKey(prev => prev + 1);
         }}
         onVolverSeleccion={() => navigate('/actividades')}
-        onCambiarAncho={(valor) => setGrosorLinea(valor)}
+        onCambiarAncho={setGrosorLinea}
         mostrarOpcionPosicion={false}
       />
 
+      {/* Menú de selección de ejercicios (Ahora basado en datos) */}
       <div className="selector-nivel">
-        <button 
-          className={ejercicio === 'lineas_horizontales' ? 'actual' : ''}
-          onClick={() => cambiarTipoLinea('lineas_horizontales')}
-        >
-          Líneas Horizontales
-        </button>
-        <button 
-          className={ejercicio === 'lineas_verticales' ? 'actual' : ''}
-          onClick={() => cambiarTipoLinea('lineas_verticales')}
-        >
-          Líneas Verticales
-        </button>
-        <button 
-          className={ejercicio === 'lineas_diagonales' ? 'actual' : ''}
-          onClick={() => cambiarTipoLinea('lineas_diagonales')}
-        >
-          Líneas Diagonales
-        </button>
-        <button 
-          className={ejercicio === 'circulo' ? 'actual' : ''}
-          onClick={() => cambiarTipoLinea('circulo')}
-        >
-          Círculo
-        </button>
-        {/* <button 
-          className={ejercicio === 'cuadrado' ? 'actual' : ''}
-          onClick={() => cambiarTipoLinea('cuadrado')}
-        >
-          Cuadrado
-        </button>
-        <button 
-          className={ejercicio === 'linea_x' ? 'actual' : ''}
-          onClick={() => cambiarTipoLinea('linea_x')}
-        >
-          Línea en X
-        </button> */}
+        {ejerciciosDelNivel.map((ej) => (
+          <button 
+            key={ej.id}
+            className={ejercicioId === ej.id ? 'actual' : ''}
+            onClick={() => cambiarTipoLinea(ej.id)}
+          >
+            {ej.nombre}
+          </button>
+        ))}
       </div>
 
       <PizarraConSVG
         key={resetKey}
         onFinishDraw={setCoords}
         coordsModelo={modelo}
-        onModeloTransformado={(coords) => {
-          console.log('🔍 CoordinacionMotriz - Recibiendo modelo transformado:', coords.length, 'puntos');
-          setModeloTransformado(coords);
-        }}
+        onModeloTransformado={setModeloTransformado}
         background="#fff"
         color="black"
         lineWidth={grosorLinea}
@@ -310,62 +245,28 @@ const CoordinacionMotriz: React.FC = () => {
         suavizarModelo={true}
       />
 
-
-      {/* Botón Siguiente arriba a la derecha */}
-      {coords.length > 20 && (
+      {/* Botón Siguiente (Clase CSS en lugar de inline-style) */}
+      {coords.length > MIN_COORDS_PARA_EVALUAR && (
         <button 
-          className="guardar-btn" 
-          onClick={siguienteEjercicio}
-          style={{
-            position: 'fixed',
-            top: '20px',
-            right: '20px',
-            zIndex: 1000
-          }}
+          className="boton-flotante-siguiente" 
+          onClick={manejarSiguienteEjercicio}
         >
-          {getTextoBoton()}
+          {textoBotonSiguiente}
         </button>
       )}
       
-      {/* Botón de evaluación IA abajo a la derecha */}
-      {coords.length > 20 && (
+      {/* Botón de evaluación IA (Clase CSS en lugar de inline-style) */}
+      {coords.length > MIN_COORDS_PARA_EVALUAR && (
         <button 
           onClick={manejarEvaluarConIA}
-          style={{
-            position: 'fixed',
-            bottom: '20px',
-            right: '20px',
-            background: '#dc2626',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            padding: '8px 12px',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            zIndex: 1000,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-            width: 'auto',
-            height: 'auto',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = '#b91c1c';
-            e.currentTarget.style.transform = 'scale(1.05)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = '#dc2626';
-            e.currentTarget.style.transform = 'scale(1)';
-          }}
+          className="boton-flotante-ia"
         >
           <IconoIA size={24} className="compacto" />
           IA
         </button>
       )}
       
+      {/* Caja de Puntuación */}
       {puntuacion !== null && (
         <div className={`resultado-box ${getColorClass(puntuacion)}`}>
           <Stars porcentaje={puntuacion} />
@@ -373,34 +274,23 @@ const CoordinacionMotriz: React.FC = () => {
         </div>
       )}
 
-      {/* Temporalmente deshabilitado - contenedor de información detallada
-      {analisisChatGPT && (
-        <AnalisisChatGPT
-          puntuacion={analisisChatGPT.puntuacion}
-          analisis={analisisChatGPT.analisis}
-          formaDetectada={analisisChatGPT.formaDetectada}
-          precision={analisisChatGPT.precision}
-          cobertura={analisisChatGPT.cobertura}
-          sugerencias={analisisChatGPT.sugerencias}
-          errores={analisisChatGPT.errores}
-          fortalezas={analisisChatGPT.fortalezas}
-        />
-      )}
-      */}
+      {/* --- Modales --- */}
 
-      {/* Evaluación IA */}
       {mostrarEvaluacionIA && modeloTransformado.length > 0 && (
         <EvaluacionIA
           coordenadasModelo={modeloTransformado}
-          coordenadasPaciente={escalarCoordenadasUsuario(obtenerCoordenadasCompletas(coords))}
-          figuraObjetivo={nombresBonitos[ejercicio || ''] || ejercicio || 'Ejercicio'}
+          coordenadasPaciente={coords} // Ya no se necesita escalar/filtrar
+          figuraObjetivo={ejercicioActual?.nombre || ejercicioId || 'Ejercicio'}
           puntuacionOriginal={puntuacion ? Math.round((puntuacion / 100) * 5) : 1}
           onClose={() => setMostrarEvaluacionIA(false)}
-          onAceptarEvaluacion={manejarAceptarEvaluacionIA}
+          onAceptarEvaluacion={(estrellasIA) => {
+            // Esta lógica puede simplificarse si la IA solo da estrellas
+            const nuevaPuntuacion = Math.round((estrellasIA / 5) * 100);
+            setPuntuacion(nuevaPuntuacion);
+          }}
         />
       )}
 
-      {/* Resumen IA */}
       {mostrarResumenIA && (
         <ResumenIA
           tipoEjercicio="Coordinación Motriz"
@@ -415,17 +305,12 @@ const CoordinacionMotriz: React.FC = () => {
         />
       )}
 
-      {/* Modal de actualización futura */}
       <ModalActualizacion
         isOpen={mostrarModalActualizacion}
-        onClose={() => {
-          console.log('❌ Cerrando modal');
-          setMostrarModalActualizacion(false);
-        }}
+        onClose={() => setMostrarModalActualizacion(false)}
         titulo="Área de Dibujo a la Izquierda"
         mensaje="La funcionalidad de evaluación cuando el área de dibujo está a la izquierda será implementada en las siguientes actualizaciones del sistema."
       />
-
     </div>
   );
 };

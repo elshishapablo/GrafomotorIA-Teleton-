@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Outlet, useBlocker, useNavigate } from "react-router-dom";
 import { useGlobalPaciente } from '../context/PacienteContext';
+import { StarProvider } from '../context/StarContext';
 
 const EJERCICIOS_PATHS = [
   "/actividades",
@@ -55,7 +56,11 @@ const EjerciciosLayout: React.FC = () => {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
-  return <Outlet />;
+  return (
+    <StarProvider>
+      <Outlet />
+    </StarProvider>
+  );
 };
 
 export default EjerciciosLayout;

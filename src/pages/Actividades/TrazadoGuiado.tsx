@@ -5,7 +5,6 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import DoblePizarra from '../../components/DoblePizarra';
 import { modelosTrazado } from '../../components/coordenadasModelos';
-import Stars from '../../components/Stars';
 import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
@@ -813,7 +812,6 @@ const guardarCoordenadas = async () => {
       {/* 👇 JSX MODIFICADO PARA USAR LA CLASE Y MENSAJE DINÁMICOS */}
       {puntuacion !== null && (
         <div className={`resultado-box ${getColorClass(puntuacion)}`}>
-          <Stars porcentaje={puntuacion} />
           <div className="resultado-mensaje">{getMensaje(puntuacion)}</div>
         </div>
       )}

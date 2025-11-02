@@ -6,6 +6,14 @@ export interface Punto {
   y: number;
 }
 
+// Opciones para evaluación de trazado guiado
+export interface OpcionesTrazadoGuiado {
+  // Semiancho del carril en píxeles (distancia desde la línea central del modelo)
+  anchoCarrilPx?: number;
+  // Activar/desactivar la penalización por salir del carril
+  activarReglaCarril?: boolean;
+}
+
 /**
  * Calcula la distancia entre dos puntos
  */
@@ -39,6 +47,52 @@ const calcularAreaAproximada = (puntos: Punto[]): number => {
     area += puntos[i].x * puntos[i + 1].y - puntos[i + 1].x * puntos[i].y;
   }
   return Math.abs(area) / 2;
+};
+
+/**
+ * Distancia mínima entre un punto y un segmento AB
+ */
+const distanciaPuntoASegmento = (p: Punto, a: Punto, b: Punto): number => {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const apx = p.x - a.x;
+  const apy = p.y - a.y;
+  const abLen2 = abx * abx + aby * aby;
+  if (abLen2 === 0) return calcularDistancia(p, a);
+  let t = (apx * abx + apy * aby) / abLen2;
+  t = Math.max(0, Math.min(1, t));
+  const qx = a.x + t * abx;
+  const qy = a.y + t * aby;
+  const dx = p.x - qx;
+  const dy = p.y - qy;
+  return Math.hypot(dx, dy);
+};
+
+/**
+ * Distancia mínima entre un punto y una polilínea (modelo)
+ */
+const distanciaPuntoAPolilinea = (p: Punto, polilinea: Punto[]): number => {
+  if (polilinea.length === 0) return Infinity;
+  if (polilinea.length === 1) return calcularDistancia(p, polilinea[0]);
+  let dmin = Infinity;
+  for (let i = 0; i < polilinea.length - 1; i++) {
+    const d = distanciaPuntoASegmento(p, polilinea[i], polilinea[i + 1]);
+    if (d < dmin) dmin = d;
+  }
+  return dmin;
+};
+
+/**
+ * Calcula la proporción de puntos del usuario que quedan fuera del carril
+ */
+const proporcionFueraDeCarril = (usuario: Punto[], modelo: Punto[], umbralPx: number): number => {
+  if (usuario.length === 0 || modelo.length < 2 || umbralPx <= 0) return 0;
+  let fuera = 0;
+  for (const pu of usuario) {
+    const d = distanciaPuntoAPolilinea(pu, modelo);
+    if (d > umbralPx) fuera++;
+  }
+  return fuera / usuario.length;
 };
 
 /**
@@ -534,7 +588,8 @@ export const evaluarDireccionTrazado = (
 export const evaluarTrazadoGuiado = (
   coordenadasUsuario: Punto[],
   coordenadasModelo: Punto[],
-  figuraEsperada: string = 'trazado'
+  figuraEsperada: string = 'trazado',
+  opciones?: OpcionesTrazadoGuiado
 ): number => {
   
   console.log('🎯 Evaluación Trazado Guiado:', {
@@ -567,7 +622,25 @@ export const evaluarTrazadoGuiado = (
   console.log('🧭 Dirección:', direccion.toFixed(1) + '%');
   
   // Puntuación final con pesos específicos
-  const puntuacionFinal = (superposicion * 0.6) + (continuidad * 0.25) + (direccion * 0.15);
+  let puntuacionFinal = (superposicion * 0.6) + (continuidad * 0.25) + (direccion * 0.15);
+
+  // Regla de carril: penalizar si puntos del usuario salen fuera del carril
+  const activarCarril = opciones?.activarReglaCarril ?? true;
+  const anchoCarrilPx = opciones?.anchoCarrilPx ?? 25; // Semiancho por defecto ~ mitad de la barra visual (50px)
+  if (activarCarril) {
+    const fueraRatio = proporcionFueraDeCarril(coordenadasUsuario, coordenadasModelo, anchoCarrilPx);
+    // Penalización multiplicativa: a mayor salida, menor puntaje (curva suave pero estricta)
+    const penalizador = 1 - Math.pow(Math.min(1, fueraRatio), 0.75);
+    const antes = puntuacionFinal;
+    puntuacionFinal = puntuacionFinal * penalizador;
+    console.log('🚧 Regla de carril aplicada:', {
+      anchoCarrilPx,
+      fueraRatio: (fueraRatio * 100).toFixed(1) + '%',
+      penalizador: penalizador.toFixed(3),
+      antes: antes.toFixed(1),
+      despues: puntuacionFinal.toFixed(1)
+    });
+  }
   
   console.log('🌟 Resultado Trazado Guiado:', {
     superposicion: superposicion.toFixed(1),

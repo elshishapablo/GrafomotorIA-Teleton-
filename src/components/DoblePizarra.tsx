@@ -1,11 +1,10 @@
-import React, {
-  useRef,
-  useEffect,
-  useState,
-  useImperativeHandle,
-  forwardRef
-} from 'react';
+import { useRef, useEffect, useImperativeHandle, forwardRef, useState } from 'react';
 import './DoblePizarra.css';
+import { usePointerStrokes } from '../hooks/usePointerStrokes';
+import { dibujosService } from '../services/dibujosService.ts';
+import type { EvaluarMetricasPayload, Stroke } from '../models/Dibujo';
+import ModalEvaluacionMetricas from './ModalEvaluacionMetricas';
+import { computeExtras } from '../utils/geometryMetrics';
 
 interface DoblePizarraProps {
   color?: string;
@@ -25,6 +24,10 @@ interface DoblePizarraProps {
   suavizarModelo?: boolean;
   posicionFigura?: 'izquierda' | 'derecha';
   cambiarPosicionFigura?: (nuevaPosicion: 'izquierda' | 'derecha') => void;
+  figuraObjetivo?: EvaluarMetricasPayload['figura_objetivo'];
+  puntosRemuestreo?: number;
+  showEvaluateButton?: boolean;
+  onEvaluacionResultado?: (resultado: any) => void;
 }
 
 const DoblePizarra = forwardRef(({
@@ -42,29 +45,76 @@ const DoblePizarra = forwardRef(({
   cerrarTrazo = true,
   suavizarModelo = true,
   posicionFigura = 'izquierda',
-  cambiarPosicionFigura
+  cambiarPosicionFigura,
+  figuraObjetivo,
+  puntosRemuestreo,
+  showEvaluateButton,
+  onEvaluacionResultado
 }: DoblePizarraProps, ref) => {
+  const [evalLoading, setEvalLoading] = useState(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
+  const [evalResult, setEvalResult] = useState<any | null>(null);
   // Dos capas: modelo (fondo) y dibujo del usuario (superior)
   const modelCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const modelCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const drawCtxRef = useRef<CanvasRenderingContext2D | null>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  // Guardaremos todos los trazos del usuario en estado para redibujar siempre desde la fuente de verdad
-  const [userStrokes, setUserStrokes] = useState<{ x: number; y: number }[][]>([]);
+  // Captura multi-trazo con t global y pressure
+  const { strokes, currentStroke, reset, onPointerDown, onPointerMove, onPointerUp } = usePointerStrokes({ sampleMs: 12, minDeltaPx: 2 });
   const lastModeloSigRef = useRef<string>("");
   const lastPointerIdRef = useRef<number | null>(null);
+  // Guardar última versión transformada del modelo para formar payload
+  const modeloTransformadoMultiRef = useRef<{ x: number; y: number }[][]>([]);
 
   useImperativeHandle(ref, () => ({
     limpiar: () => {
       const dctx = drawCtxRef.current;
       if (!dctx) return;
       // Limpiar estado y canvas de usuario
-      setUserStrokes([]);
+      reset();
       dctx.clearRect(0, 0, dctx.canvas.width, dctx.canvas.height);
       // Redibujar modelo en caso de que sea necesario
       const mctx = modelCtxRef.current;
       if (mctx) drawModeloCentrado(mctx);
+    },
+    getStrokes: (): Stroke[] => strokes as Stroke[],
+    enviarEvaluarMetricas: async (opts?: { figura_objetivo?: EvaluarMetricasPayload['figura_objetivo']; puntos_remuestreo?: number }) => {
+      const modelo = modeloTransformadoMultiRef.current && modeloTransformadoMultiRef.current.length
+        ? modeloTransformadoMultiRef.current.map((trazo, i) => trazo.map(p => ({ x: p.x, y: p.y, stroke: i })))
+        : [];
+      const paciente = ((strokes as Stroke[]) || []).map((trazo, i) => trazo.map(p => ({ ...p, stroke: i })));
+      // Extras de orientación/curvatura que el backend puede usar
+      const modeloFlat = modeloTransformadoMultiRef.current.flat();
+      const pacienteFlat = (strokes as any[])?.flat?.() || [];
+      const extras = computeExtras(modeloFlat, pacienteFlat);
+      // Orientación esperada derivada de figura_objetivo
+      const fig = (opts?.figura_objetivo || '').toString().toLowerCase();
+      let orientation_expected: string | undefined;
+      let orientation_target_deg: number | undefined;
+      if (fig.includes('linea_vertical') || fig.includes('línea_vertical')) { orientation_expected = 'vertical'; orientation_target_deg = 90; }
+      else if (fig.includes('linea_horizontal') || fig.includes('línea_horizontal')) { orientation_expected = 'horizontal'; orientation_target_deg = 0; }
+      else if (fig.includes('circulo') || fig.includes('círculo')) { orientation_expected = 'circle'; }
+      const payload: EvaluarMetricasPayload = {
+        coordenadas_modelo: modelo,
+        coordenadas_paciente: paciente,
+        puntos_remuestreo: opts?.puntos_remuestreo ?? 300,
+        figura_objetivo: opts?.figura_objetivo,
+        debug: true,
+        client_metrics: extras,
+        orientation_expected,
+        orientation_target_deg,
+        procrustes_align: true,
+        dtw: {
+          enabled: true,
+          window: 'sakoe-chiba',
+          window_param: 0.1,
+          normalize: 'path-length',
+          multi_stroke_mode: 'per_stroke_match',
+          stroke_resample_points: 60,
+          unmatched_stroke_penalty: 5.0
+        }
+      };
+      return await dibujosService.evaluarMetricas(payload);
     }
   }));
 
@@ -217,10 +267,12 @@ const DoblePizarra = forwardRef(({
     if (onModeloTransformadoMulti) {
       onModeloTransformadoMulti(strokesTransformadas);
     }
+    // Guardar para payload de evaluación
+    modeloTransformadoMultiRef.current = strokesTransformadas;
     // No tocar el path del canvas de dibujo aquí
   };
 
-  // Redibujar trazo(s) del usuario desde el estado en su propio canvas
+  // Redibujar trazo(s) del usuario desde el hook en su propio canvas
   const redrawUserCanvas = () => {
     const dctx = drawCtxRef.current;
     const dCanvas = drawCanvasRef.current;
@@ -231,7 +283,8 @@ const DoblePizarra = forwardRef(({
     dctx.lineJoin = 'miter';
     dctx.lineCap = 'butt';
 
-    for (const stroke of userStrokes) {
+    const drawStrokes = [...(strokes as { x: number; y: number }[][]), (currentStroke as { x: number; y: number }[] || [])];
+    for (const stroke of drawStrokes) {
       if (stroke.length === 0) continue;
       dctx.beginPath();
       dctx.moveTo(stroke[0].x, stroke[0].y);
@@ -247,51 +300,10 @@ const DoblePizarra = forwardRef(({
   useEffect(() => {
     redrawUserCanvas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userStrokes, color, lineWidth, cerrarTrazo]);
-
-  const getExactPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-  const canvas = drawCanvasRef.current!;
-  const rect = canvas.getBoundingClientRect();
-    return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    };
-  };
-
-  const startDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    // Permitir cualquier tipo de puntero (mouse/touch/pen)
-
-  const ctx = drawCtxRef.current;
-    if (!ctx) return;
-
-    const pos = getExactPos(e);
-      // Iniciar un nuevo trazo en estado; la redibujada ocurre en useEffect
-    setUserStrokes(prev => [...prev, [pos]]);
-    // Capturar eventos de puntero incluso si salen del canvas mientras está presionado
-    try {
-      (e.target as HTMLCanvasElement).setPointerCapture?.(e.pointerId);
-      lastPointerIdRef.current = e.pointerId;
-    } catch {}
-    setIsDrawing(true);
-  };
-
-  const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-  if (!isDrawing || !drawCtxRef.current) return;
-    const pos = getExactPos(e);
-    // Añadir punto al último trazo en estado
-    setUserStrokes(prev => {
-      if (prev.length === 0) return [[pos]];
-      const copy = prev.map(stroke => stroke.slice());
-      copy[copy.length - 1].push(pos);
-      return copy;
-    });
-  };
+  }, [strokes, currentStroke, color, lineWidth, cerrarTrazo]);
 
   const stopDrawing = () => {
-  // El cierre del path se maneja en el redibujado; aquí solo detenemos la interacción
-    setIsDrawing(false);
+    // El cierre del path lo maneja el hook en onPointerUp; aquí solo liberamos capture y notificamos legacy
     try {
       if (lastPointerIdRef.current != null) {
         drawCanvasRef.current?.releasePointerCapture?.(lastPointerIdRef.current);
@@ -301,7 +313,7 @@ const DoblePizarra = forwardRef(({
     
     // Enviar las coordenadas del último trazo finalizado
     if (onFinishDraw) {
-      const lastStroke = userStrokes[userStrokes.length - 1] || [];
+      const lastStroke = (strokes[strokes.length - 1] as { x: number; y: number }[]) || [];
       onFinishDraw(lastStroke);
     }
   };
@@ -339,6 +351,103 @@ const DoblePizarra = forwardRef(({
           {posicionFigura === 'izquierda' ? 'Figura →' : '← Figura'}
         </button>
       )}
+
+      {/* Botón Evaluar (opcional) */}
+      {(
+        // Mostrar solo si se pide y hay trazos para evaluar
+        (typeof showEvaluateButton !== 'undefined' ? showEvaluateButton : true)
+      ) && (
+        <div style={{ position: 'absolute', bottom: 20, right: 20, zIndex: 1000, display: 'flex', gap: 8 }}>
+          <button
+            onClick={async () => {
+              setEvalError(null);
+              setEvalLoading(true);
+              try {
+                const modelo = modeloTransformadoMultiRef.current && modeloTransformadoMultiRef.current.length
+                  ? modeloTransformadoMultiRef.current.map((trazo, i) => trazo.map(p => ({ x: p.x, y: p.y, stroke: i })))
+                  : [];
+                const paciente = ((strokes as any[]) || []).map((trazo: any[], i: number) => trazo.map((p: any) => ({ ...p, stroke: i })));
+                // Extras hacia backend
+                const modeloFlat = modeloTransformadoMultiRef.current.flat();
+                const pacienteFlat = (strokes as any[])?.flat?.() || [];
+                const extras = computeExtras(modeloFlat, pacienteFlat);
+                // Orientación esperada desde props
+                let orientation_expected: string | undefined;
+                let orientation_target_deg: number | undefined;
+                const fgoal = (figuraObjetivo || '').toString().toLowerCase();
+                if (fgoal.includes('linea_vertical') || fgoal.includes('línea_vertical')) { orientation_expected = 'vertical'; orientation_target_deg = 90; }
+                else if (fgoal.includes('linea_horizontal') || fgoal.includes('línea_horizontal')) { orientation_expected = 'horizontal'; orientation_target_deg = 0; }
+                else if (fgoal.includes('circulo') || fgoal.includes('círculo')) { orientation_expected = 'circle'; }
+                const payload: EvaluarMetricasPayload = {
+                  coordenadas_modelo: modelo,
+                  coordenadas_paciente: paciente,
+                  puntos_remuestreo: typeof puntosRemuestreo === 'number' ? puntosRemuestreo : 300,
+                  figura_objetivo: figuraObjetivo,
+                  debug: true,
+                  client_metrics: extras,
+                  orientation_expected,
+                  orientation_target_deg,
+                  procrustes_align: true,
+                  dtw: {
+                    enabled: true,
+                    window: 'sakoe-chiba',
+                    window_param: 0.1,
+                    normalize: 'path-length',
+                    multi_stroke_mode: 'per_stroke_match',
+                    stroke_resample_points: 60,
+                    unmatched_stroke_penalty: 5.0
+                  }
+                };
+                const res = await dibujosService.evaluarMetricas(payload);
+                // Calcular métricas extra (ángulo, curvatura, ajuste a círculo)
+                const enriched = { ...res, cliente_extra: extras };
+                setEvalResult(enriched);
+                onEvaluacionResultado?.(res);
+                // Feedback mínimo si no hay callback
+                if (!onEvaluacionResultado) {
+                  // eslint-disable-next-line no-console
+                  console.log('Evaluación métricas:', enriched);
+                }
+              } catch (e: any) {
+                const msg = e?.message || 'Error en evaluación';
+                setEvalError(msg);
+              } finally {
+                setEvalLoading(false);
+              }
+            }}
+            disabled={evalLoading || !(strokes && (strokes as any[])?.length > 0)}
+            style={{
+              background: '#0ea5e9', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8,
+              fontWeight: 600, cursor: evalLoading ? 'not-allowed' : 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+            }}
+          >
+            {evalLoading ? 'Evaluando…' : 'Evaluar métricas'}
+          </button>
+
+          <button
+            onClick={() => { setEvalError(null); reset(); redrawUserCanvas(); }}
+            disabled={evalLoading}
+            style={{
+              background: '#6b7280', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8,
+              fontWeight: 600, cursor: evalLoading ? 'not-allowed' : 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+            }}
+          >
+            Limpiar
+          </button>
+        </div>
+      )}
+
+      {evalError && (
+        <div style={{ position: 'absolute', bottom: 70, right: 20, background: '#fee2e2', color: '#b91c1c', padding: '8px 12px', borderRadius: 8, zIndex: 1000 }}>
+          {evalError}
+        </div>
+      )}
+
+      <ModalEvaluacionMetricas
+        open={!!evalResult}
+        onClose={() => setEvalResult(null)}
+        resultado={evalResult}
+      />
       
       {/* Capa modelo */}
       <canvas
@@ -356,9 +465,9 @@ const DoblePizarra = forwardRef(({
       {/* Capa dibujo usuario */}
       <canvas
         ref={drawCanvasRef}
-        onPointerDown={startDrawing}
-        onPointerMove={draw}
-        onPointerUp={stopDrawing}
+        onPointerDown={(e) => { e.preventDefault(); onPointerDown(e); try { (e.target as HTMLCanvasElement).setPointerCapture?.(e.pointerId); lastPointerIdRef.current = e.pointerId; } catch {} }}
+        onPointerMove={(e) => { e.preventDefault(); onPointerMove(e); }}
+        onPointerUp={(e) => { onPointerUp(e); stopDrawing(); }}
         onPointerLeave={stopDrawing}
         style={{
           position: 'absolute',

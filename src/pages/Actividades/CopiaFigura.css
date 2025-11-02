@@ -237,3 +237,54 @@
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+
+
+
+
+/* ... (tus estilos existentes) ... */
+
+/* Botón Siguiente (Arriba a la derecha) */
+.boton-flotante-siguiente {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  
+  /* Añade tus estilos de botón (ej. .guardar-btn) */
+  padding: 8px 16px;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* Botón Evaluación IA (Abajo a la derecha) */
+.boton-flotante-ia {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  
+  background: #dc2626; /* Rojo */
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.boton-flotante-ia:hover {
+  background: #b91c1c; /* Rojo oscuro */
+  transform: scale(1.05);
+}
