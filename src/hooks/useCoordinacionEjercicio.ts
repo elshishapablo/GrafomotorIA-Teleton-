@@ -31,6 +31,9 @@ export const useCoordinacionEjercicio = () => {
   const siguienteEjercicio = actualIndex !== -1 && actualIndex < ejerciciosDelNivel.length - 1 
     ? ejerciciosDelNivel[actualIndex + 1] 
     : null;
+  const anteriorEjercicio = actualIndex !== -1 && actualIndex > 0 
+    ? ejerciciosDelNivel[actualIndex - 1] 
+    : null;
 
   const cambiarEjercicio = (nuevoEjercicioId: string) => {
     if (nuevoEjercicioId !== ejercicioId) {
@@ -53,7 +56,8 @@ export const useCoordinacionEjercicio = () => {
     ejercicioActual, 
     modelo,
     ejerciciosDelNivel, 
-    siguienteEjercicio, 
+    siguienteEjercicio,
+    anteriorEjercicio,
     cambiarEjercicio,
     irASiguienteEjercicio,
     navigate, 

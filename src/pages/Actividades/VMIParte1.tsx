@@ -336,7 +336,7 @@ const VMIParte1: React.FC = () => {
           }}
           disabled={modeloTransformado.length === 0 || ((pizarraRef.current?.getStrokes?.() || []).flat().length < 2)}
           style={{
-            background: '#0ea5e9', color: 'white', border: 'none', padding: '8px 12px', borderRadius: 8,
+            background: '#E30613', color: 'white', border: 'none', padding: '8px 12px', borderRadius: 8,
             fontWeight: 600, cursor: (modeloTransformado.length === 0 || ultimoTrazo.length < 2) ? 'not-allowed' : 'pointer',
             boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
           }}
