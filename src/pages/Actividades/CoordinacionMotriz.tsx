@@ -36,7 +36,8 @@ const CoordinacionMotriz: React.FC = () => {
     ejercicioId,
     ejercicioActual,
     modelo,
-    ejerciciosDelNivel,
+    siguienteEjercicio,
+    anteriorEjercicio,
     cambiarEjercicio,
     irASiguienteEjercicio,
     navigate,
@@ -216,17 +217,21 @@ const guardarCoordenadas = useCallback(async () => {
         mostrarOpcionPosicion={false}
       />
 
-      {/* Menú de selección de ejercicios (Ahora basado en datos) */}
+      {/* Menú de selección de ejercicios (Estilo VMI: anterior/actual/siguiente) */}
       <div className="selector-nivel">
-        {ejerciciosDelNivel.map((ej) => (
-          <button 
-            key={ej.id}
-            className={ejercicioId === ej.id ? 'actual' : ''}
-            onClick={() => cambiarTipoLinea(ej.id)}
-          >
-            {ej.nombre}
+        {anteriorEjercicio && (
+          <button onClick={() => cambiarTipoLinea(anteriorEjercicio.id)}>
+            ← {anteriorEjercicio.nombre}
           </button>
-        ))}
+        )}
+        <span className="actual">
+          {ejercicioActual ? `${ejercicioActual.nombre}` : ejercicioId}
+        </span>
+        {siguienteEjercicio && (
+          <button onClick={() => cambiarTipoLinea(siguienteEjercicio.id)}>
+            {siguienteEjercicio.nombre} →
+          </button>
+        )}
       </div>
 
       <PizarraConSVG
@@ -243,6 +248,7 @@ const guardarCoordenadas = useCallback(async () => {
         rellenarModelo={false}
         cerrarTrazo={false}
         suavizarModelo={true}
+        ejercicioId={ejercicioId}
       />
 
       {/* Botón Siguiente (Clase CSS en lugar de inline-style) */}

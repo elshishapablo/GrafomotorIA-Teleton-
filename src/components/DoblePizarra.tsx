@@ -417,7 +417,7 @@ const DoblePizarra = forwardRef(({
             }}
             disabled={evalLoading || !(strokes && (strokes as any[])?.length > 0)}
             style={{
-              background: '#0ea5e9', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8,
+              background: '#E30613', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8,
               fontWeight: 600, cursor: evalLoading ? 'not-allowed' : 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
             }}
           >
