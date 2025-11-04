@@ -813,15 +813,15 @@ export const modeloLineasDiagonales: [number, number][] = (() => {
 // Modelos para los nuevos ejercicios de coordinación motriz
 export const modeloLineaX: [number, number][] = (() => {
   const puntos: [number, number][] = [];
-  const centroX = 300;
-  const centroY = 300;
-  const radio = 100;
+  const centroX = 490;
+  const centroY = 400;
+  const radio = 140; // Mismo radio que el círculo para consistencia
   
   // Primera diagonal: de arriba-izquierda a abajo-derecha
   const diagonal1 = interpolarLinea(
     [centroX - radio, centroY - radio], 
     [centroX + radio, centroY + radio], 
-    30
+    80 // Más puntos para mayor suavidad, igual que otras figuras
   );
   puntos.push(...diagonal1);
   
@@ -829,9 +829,34 @@ export const modeloLineaX: [number, number][] = (() => {
   const diagonal2 = interpolarLinea(
     [centroX - radio, centroY + radio], 
     [centroX + radio, centroY - radio], 
-    30
+    80 // Más puntos para mayor suavidad, igual que otras figuras
   );
   puntos.push(...diagonal2);
+  
+  return puntos;
+})();
+
+export const modeloCruz: [number, number][] = (() => {
+  const puntos: [number, number][] = [];
+  const centroX = 490;
+  const centroY = 400;
+  const longitud = 150;
+  
+  // Brazo horizontal: de izquierda a derecha
+  const brazoHorizontal = interpolarLinea(
+    [centroX - longitud, centroY],
+    [centroX + longitud, centroY],
+    80
+  );
+  puntos.push(...brazoHorizontal);
+  
+  // Brazo vertical: de arriba a abajo
+  const brazoVertical = interpolarLinea(
+    [centroX, centroY - longitud],
+    [centroX, centroY + longitud],
+    80
+  );
+  puntos.push(...brazoVertical);
   
   return puntos;
 })();
@@ -842,6 +867,8 @@ export const modelosCoordinacion: Record<string, [number, number][]> = {
   lineas_verticales: modeloLineasVerticales,
   lineas_diagonales: modeloLineasDiagonales,
   circulo: modeloCirculo,
-  // cuadrado: modeloCuadrado, // Temporalmente deshabilitado
-  // linea_x: modeloLineaX, // Temporalmente deshabilitado
+  cuadrado: modeloCuadrado,
+  linea_x: modeloLineaX,
+  triangulo: modeloTriangulo,
+  cruz: modeloCruz,
 };
