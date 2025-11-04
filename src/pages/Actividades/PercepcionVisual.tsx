@@ -9,6 +9,7 @@ import next from '../../assets/sonidos/next.mp3';
 import error from '../../assets/sonidos/error.mp3';
 import dodo from '../../assets/sonidos/dodo.mp3';
 import klick from '../../assets/sonidos/klick.mp3';
+import ring from '../../assets/sonidos/ring.mp3';
 
 // ================================ Importación de las figuras ==========================
 // Figuras pagina 1
@@ -209,11 +210,16 @@ const PercepcionVisual: React.FC = () => {
 
   // ============================== Funciones de navegación ==============================
   const [modalError, setModalError] = useState(false);
+  const [modalTiempoFinalizado, setModalTiempoFinalizado] = useState(false);
   const [modalResultados, setModalResultados] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
+
+  // Temporizador (10 minutos = 600 segundos)
+  const [secondsLeft, setSecondsLeft] = useState<number>(600);
+  const [timerActive, setTimerActive] = useState<boolean>(true);
 
   useEffect(() => {
     if (containerRef.current) {
@@ -234,6 +240,7 @@ const PercepcionVisual: React.FC = () => {
   const dodoAudio = new Audio(dodo);
   const audioError = new Audio(error);
   const klickAudio = new Audio(klick);
+  const ringAudio = new Audio(ring);
 
   const siguienteEjercicio = async () => {
     let correctasTotales = 0;
@@ -253,6 +260,7 @@ const PercepcionVisual: React.FC = () => {
       console.log(totalincorrectas)
       if (totalincorrectas >= 3) {
         audioError.play();
+        setTimerActive(false);
         setModalError(true);
         return;
       } else {
@@ -262,10 +270,12 @@ const PercepcionVisual: React.FC = () => {
     } else {
       if (totalincorrectas >= 3) {
         audioError.play();
+        setTimerActive(false);
         setModalError(true);
         return;
       } else {
         dodoAudio.play();
+        setTimerActive(false);
         setModalResultados(true);
       }
     }
@@ -279,9 +289,42 @@ const PercepcionVisual: React.FC = () => {
   const reiniciarActividad = () => {
     klickAudio.play();
     setModalError(false);
+    setModalTiempoFinalizado(false);
     setPagina(0);
     setValidacionesPorPagina([]);
     setResetSignal((s) => s + 1);
+    // Reiniciar temporizador a 10:00
+    setSecondsLeft(600);
+    setTimerActive(true);
+  };
+
+  // Efecto del temporizador: decrementa cada segundo mientras esté activo
+  useEffect(() => {
+    if (!timerActive) return;
+
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          // tiempo finalizado
+          clearInterval(interval);
+          setTimerActive(false);
+          // notificar al usuario
+          ringAudio.play();
+          setModalTiempoFinalizado(true);
+          return 0;
+        }
+
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [timerActive]);
+
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
   // ============================== Funciones de validación ==============================
@@ -325,18 +368,25 @@ const PercepcionVisual: React.FC = () => {
         Salir
       </button>
 
+      {/* Temporizador */}
+      <div
+        className="home-btn"
+        style={{
+          fontWeight: 'bolder',
+          position: 'fixed',
+          top: '20px',
+          fontSize: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 1000,
+          pointerEvents: 'none'
+        }}
+      >
+        <p style={{ margin: 0 }}>{formatTime(secondsLeft)}</p>
+      </div>
+
       {/* Columna de imagenes: fila horizontal con scroll en pantallas pequeñas/tablet */}
-      <div ref={containerRef} style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'flex-start',
-        gap: '50px',
-        padding: '10px',
-        width: '100%',
-        overflowX: 'auto',
-        overflowY: 'hidden',
-        WebkitOverflowScrolling: 'touch'
-      }}>
+      <div ref={containerRef} className='columnas'>
         {columnas[pagina].map((columna, idx) => (
           <div key={`${pagina}-${idx}`} style={{ flex: '0 0 auto', marginTop: '50px' }}>
             <p style={{fontWeight: 'bolder', textAlign: "center"}}>{baseIndex + idx + 1}</p>
@@ -378,6 +428,27 @@ const PercepcionVisual: React.FC = () => {
         <div className='modal'>
           <div className='modal-contenido-pacientes'>
             <h3>¡Oh no! Has cometido el máximo de 3 errores en esta actividad.</h3>
+            <div className="campo">
+              ¡Pero no te desanimes! Puedes volver a intentarlo de nuevo, ¿quieres regresar a la pantalla de actividades o volver a intentarlo?
+            </div>
+
+            <div className="modal-acciones">
+              <button style={{ backgroundColor: "red", color: "white" }} onClick={reiniciarActividad}>Volver a iniciar</button>
+              <button style={{ backgroundColor: "gray", color: "white" }} onClick={irAlHome}>Salir</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      {/*Modal tiempo finalizado*/}
+      {
+        modalTiempoFinalizado
+
+        &&
+
+        <div className='modal'>
+          <div className='modal-contenido-pacientes'>
+            <h3>¡El tiempo para completar la actividad a finalizado! ⏰</h3>
             <div className="campo">
               ¡Pero no te desanimes! Puedes volver a intentarlo de nuevo, ¿quieres regresar a la pantalla de actividades o volver a intentarlo?
             </div>

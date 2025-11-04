@@ -296,3 +296,23 @@
   background: #b91c1c; /* Rojo oscuro */
   transform: scale(1.05);
 }
+
+/* Estilos percepción visual */
+.columnas {
+  user-select: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 50px;
+  padding: 10px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1255px) {
+  .columnas {
+    justify-content: center;
+  }
+}
