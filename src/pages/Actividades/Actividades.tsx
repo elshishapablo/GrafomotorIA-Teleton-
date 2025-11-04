@@ -9,20 +9,18 @@ import { useGlobalPaciente } from '../../context/PacienteContext';
 import figura from '../../assets/ejercicios/copia-figuras.png';
 import trazado from '../../assets/ejercicios/trazado-guiado.png';
 import toque from '../../assets/ejercicios/toque-secuencial.png';
-import seleccion from '../../assets/ejercicios/seleccion-guiada.png';
-import conexiones from '../../assets/ejercicios/conexiones.png';
+// Ocultos por solicitud: selección guiada y conexiones
 import coordinacion from '../../assets/ejercicios/coordinacion-motriz.png';
 import percepcion from '../../assets/ejercicios/percepcion-visual.png';
 
 const actividades = [
+  // Orden solicitado: VMI, Coordinación Motriz, Percepción Visual, Copia de Figuras, Trazado Guiado, Toque Secuencial
+  { nombre: 'VMI', icono: figura, categoria: 'Visomotor', ruta: '/actividad/vmi/parte1/7' },
+  { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion-motriz/nivel1/lineas_horizontales' },
+  { nombre: 'Percepción Visual', icono: percepcion, categoria: 'Visomotor', ruta: '/percepcion-visual' },
   { nombre: 'Copia de Figuras', icono: figura, categoria: 'Motricidad Fina', ruta: '/figuras' },
   { nombre: 'Trazado Guiado', icono: trazado, categoria: 'Motricidad Fina', ruta: '/actividad/trazado-guiado' },
   { nombre: 'Toque Secuencial', icono: toque, categoria: 'Visomotor', ruta: '/actividad/toque-secuencial' },
-  { nombre: 'Selección Guiada', icono: seleccion, categoria: 'Visomotor' },
-  { nombre: 'Conexiones', icono: conexiones, categoria: 'Motricidad Fina' },
-  { nombre: 'Coordinación Motriz', icono: coordinacion, categoria: 'Motricidad Fina', ruta: '/coordinacion-motriz/nivel1/lineas_horizontales' },
-  { nombre: 'Percepción Visual', icono: percepcion, categoria: 'Visomotor', ruta: '/percepcion-visual' },
-  { nombre: 'VMI – Copia (Parte 1)', icono: figura, categoria: 'Visomotor', ruta: '/actividad/vmi/parte1/7' },
 ];
 
 const Actividades: React.FC = () => {

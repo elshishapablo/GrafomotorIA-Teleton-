@@ -26,10 +26,28 @@ export interface VMIEvaluarPayload {
   };
 }
 
+export interface VMICLosedShape {
+  procrustes_rms?: number;
+  area_diff_pct?: number;
+  perim_ratio?: number;
+  hausdorff_norm?: number;
+  [k: string]: any;
+}
+
+export interface VMICircleMetrics {
+  patient_circle?: { radius?: number; [k: string]: any };
+  circularity_error?: number;
+  center_offset?: number;
+  radius_rel_err?: number;
+  [k: string]: any;
+}
+
 export interface VMIEvaluarResult {
   score?: any;
   alignment?: { rotation_deg?: number; [k: string]: any };
   geometria_clinica?: any;
+  closed_shape?: VMICLosedShape;
+  circle_metrics?: VMICircleMetrics;
   debug?: { aligned_patient_preview?: any; aligned_model_preview?: any; [k: string]: any };
   [k: string]: any;
 }

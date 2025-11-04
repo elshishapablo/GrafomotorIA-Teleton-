@@ -65,6 +65,8 @@ const DoblePizarra = forwardRef(({
   const lastPointerIdRef = useRef<number | null>(null);
   // Guardar última versión transformada del modelo para formar payload
   const modeloTransformadoMultiRef = useRef<{ x: number; y: number }[][]>([]);
+  // Modo "lápiz" para tabletas: si detectamos un stylus, restringimos a pen
+  const [penModeActive, setPenModeActive] = useState(false);
 
   useImperativeHandle(ref, () => ({
     limpiar: () => {
@@ -288,8 +290,17 @@ const DoblePizarra = forwardRef(({
       if (stroke.length === 0) continue;
       dctx.beginPath();
       dctx.moveTo(stroke[0].x, stroke[0].y);
-      for (let i = 1; i < stroke.length; i++) {
-        dctx.lineTo(stroke[i].x, stroke[i].y);
+      // Suavizado tipo Pizarra: curvas cuadráticas entre puntos
+      for (let i = 1; i < stroke.length - 1; i++) {
+        const p1 = stroke[i];
+        const p2 = stroke[i + 1];
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+        dctx.quadraticCurveTo(p1.x, p1.y, midX, midY);
+      }
+      if (stroke.length > 1) {
+        const last = stroke[stroke.length - 1];
+        dctx.lineTo(last.x, last.y);
       }
       if (cerrarTrazo) dctx.closePath();
       dctx.stroke();
@@ -465,8 +476,19 @@ const DoblePizarra = forwardRef(({
       {/* Capa dibujo usuario */}
       <canvas
         ref={drawCanvasRef}
-        onPointerDown={(e) => { e.preventDefault(); onPointerDown(e); try { (e.target as HTMLCanvasElement).setPointerCapture?.(e.pointerId); lastPointerIdRef.current = e.pointerId; } catch {} }}
-        onPointerMove={(e) => { e.preventDefault(); onPointerMove(e); }}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          // Activar modo lápiz al detectar pen; bloquear otros punteros si está activo
+          if (e.pointerType === 'pen' && !penModeActive) setPenModeActive(true);
+          if (penModeActive && e.pointerType !== 'pen') return;
+          onPointerDown(e);
+          try { (e.target as HTMLCanvasElement).setPointerCapture?.(e.pointerId); lastPointerIdRef.current = e.pointerId; } catch {}
+        }}
+        onPointerMove={(e) => {
+          e.preventDefault();
+          if (penModeActive && e.pointerType !== 'pen') return;
+          onPointerMove(e);
+        }}
         onPointerUp={(e) => { onPointerUp(e); stopDrawing(); }}
         onPointerLeave={stopDrawing}
         style={{

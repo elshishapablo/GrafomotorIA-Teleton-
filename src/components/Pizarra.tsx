@@ -169,8 +169,10 @@ const Pizarra = forwardRef(({
 
     const pos = getExactPos(e);
 
-    ctx.lineWidth = lineWidth;
-    ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = color;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);

@@ -39,7 +39,7 @@
 }
 
 .doble-pizarra-container[data-posicion-figura="derecha"]::after {
-  left: 25%;
+  left: 75%;
   transform: translateX(-50%);
 }
 
@@ -61,12 +61,12 @@
 }
 
 .doble-pizarra-container[data-posicion-figura="derecha"] .etiqueta-dibujo {
-  left: 75%;
+  left: 25%;
   transform: translateX(-50%);
 }
 
 .doble-pizarra-container[data-posicion-figura="izquierda"] .etiqueta-dibujo {
-  left: 25%;
+  left: 75%;
   transform: translateX(-50%);
 }
 
