@@ -9,7 +9,6 @@ import { useCoordinacionEjercicio } from '../../hooks/useCoordinacionEjercicio';
 
 // Componentes
 import PizarraConSVG from '../../components/PizarraConSVG';
-import Stars from '../../components/Stars';
 import MenuEjercicio from '../../components/MenuEjercicio';
 import EvaluacionIA from '../../components/EvaluacionIA';
 import ResumenIA from '../../components/ResumenIA';
@@ -186,15 +185,15 @@ const guardarCoordenadas = useCallback(async () => {
   const getColorClass = (puntaje: number | null): string => {
     if (puntaje === null) return '';
     if (puntaje >= 80) return 'verde';
-    if (puntaje >= 60) return 'amarillo';
-    return 'rojo';
+    if (puntaje >= 60) return 'amarillo-verdoso';
+    return 'amarillo';
   };
 
   const getMensaje = (puntaje: number | null): string => {
     if (puntaje === null) return 'Sigue el trazo...';
-    if (puntaje >= 80) return '¡Excelente coordinación!';
-    if (puntaje >= 60) return '¡Muy buena coordinación!';
-    return '¡Sigue practicando!';
+    if (puntaje >= 80) return '¡Genial!';
+    if (puntaje >= 60) return '¡Bien hecho!';
+    return '¡Podrías mejorar!';
   };
 
   const manejarEvaluarConIA = () => {
@@ -275,8 +274,9 @@ const guardarCoordenadas = useCallback(async () => {
       {/* Caja de Puntuación */}
       {puntuacion !== null && (
         <div className={`resultado-box ${getColorClass(puntuacion)}`}>
-          <Stars porcentaje={puntuacion} />
-          <div className="resultado-mensaje">{getMensaje(puntuacion)}</div>
+          <div className="resultado-mensaje" style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '10px' }}>
+            {getMensaje(puntuacion)}
+          </div>
         </div>
       )}
 

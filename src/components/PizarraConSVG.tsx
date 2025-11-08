@@ -619,7 +619,8 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       const extremoSuperiorY = centroY - (barraLengthV / 2 - offsetCirculo);
       ctx.beginPath();
       ctx.arc(centroX, extremoSuperiorY, radioCirculo, 0, 2 * Math.PI);
-      ctx.fillStyle = '#f5f5f5';
+  // Cambiado a negro según solicitud: el punto superior debe ser negro
+  ctx.fillStyle = '#000000';
       ctx.fill();
 
       // Extremo inferior (brazo vertical): CÍRCULO BLANCO

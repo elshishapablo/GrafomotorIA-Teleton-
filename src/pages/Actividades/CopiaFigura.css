@@ -92,11 +92,11 @@
 .resultado-box.verde {
   background: linear-gradient(45deg, #28a745, #228B22);
 }
-.resultado-box.amarillo {
-  background: linear-gradient(45deg, #ffc107, #ff8f00);
+.resultado-box.amarillo-verdoso {
+  background: linear-gradient(45deg, #9dbd50, #7a9c3d);
 }
-.resultado-box.rojo {
-  background: linear-gradient(45deg, #dc3545, #c82333);
+.resultado-box.amarillo {
+  background: linear-gradient(45deg, #ffd700, #ffb300);
 }
 
 /* Mensaje de ánimo */
