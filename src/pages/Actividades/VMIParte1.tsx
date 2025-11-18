@@ -36,6 +36,8 @@ const VMIParte1: React.FC = () => {
   const [modeloImitacion, setModeloImitacion] = useState<Punto[][]>([]);
   // Instrucción visible durante los primeros 3s en intro
   const [mostrarInstruccionIntro, setMostrarInstruccionIntro] = useState(true);
+  // Etiquetas de Terapeuta y Paciente visibles durante los primeros 3s
+  const [mostrarEtiquetas, setMostrarEtiquetas] = useState(true);
   // Siempre iniciar en intro -> imitaciones -> VMI (sin persistir estado entre sesiones)
   useEffect(() => {
     setFase('intro');
@@ -93,6 +95,17 @@ const VMIParte1: React.FC = () => {
     const t = setTimeout(() => setMostrarInstruccionIntro(false), 3000);
     return () => clearTimeout(t);
   }, [fase]);
+
+  // Mostrar etiquetas de Terapeuta y Paciente durante 3 segundos en intro/imitación
+  useEffect(() => {
+    if (fase === 'vmi') {
+      setMostrarEtiquetas(false);
+      return;
+    }
+    setMostrarEtiquetas(true);
+    const t = setTimeout(() => setMostrarEtiquetas(false), 3000);
+    return () => clearTimeout(t);
+  }, [fase, subfase]);
 
   const figuraObjetivoCanon = useMemo(() => {
     const nombre = info?.nombre?.toLowerCase() || '';
@@ -419,14 +432,14 @@ const VMIParte1: React.FC = () => {
       {/* Instrucciones y renderizado según fase */}
       {/* Una sola DoblePizarra para todas las fases: en 'intro' la terapeuta dibuja a la izquierda y eso pasa a ser el modelo en vivo */}
       {/* Etiquetas y guía en intro/imitación */}
-      {fase !== 'vmi' && (
+      {fase !== 'vmi' && mostrarEtiquetas && (
         <>
-          <div style={{ position: 'absolute', top: 16, left: 0, right: 0, zIndex: 1000, pointerEvents: 'none' }}>
-            <div style={{ position: 'absolute', left: '25%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '6px 12px', borderRadius: 8, fontWeight: 600 }}>Terapeuta</div>
-            <div style={{ position: 'absolute', left: '75%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '6px 12px', borderRadius: 8, fontWeight: 600 }}>Paciente</div>
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, pointerEvents: 'none' }}>
+            <div style={{ position: 'absolute', left: '25%', top: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '6px 12px', borderRadius: 8, fontWeight: 600 }}>Terapeuta</div>
+            <div style={{ position: 'absolute', left: '75%', top: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '6px 12px', borderRadius: 8, fontWeight: 600 }}>Paciente</div>
           </div>
           {mostrarInstruccionIntro && fase === 'intro' && (
-            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', background: 'rgba(255,255,255,0.95)', border: '1px solid #ddd', borderRadius: 12, padding: 16, zIndex: 1000, maxWidth: 520, textAlign: 'center', pointerEvents: 'none' }}>
+            <div style={{ position: 'absolute', top: '40%', left: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(255,255,255,0.95)', border: '1px solid #ddd', borderRadius: 12, padding: 16, zIndex: 1000, maxWidth: 520, textAlign: 'center', pointerEvents: 'none' }}>
               La terapeuta dibuja en el lado izquierdo y el trazo aparecerá como modelo. Este mensaje desaparecerá en 3 segundos.
             </div>
           )}
