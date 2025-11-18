@@ -9,7 +9,7 @@ interface SVGOverlayProps {
 
 const SVGOverlay: React.FC<SVGOverlayProps> = ({
   coordsModelo,
-  color = '#0066ff',
+  color = '#E30613',
   strokeWidth = 4,
   opacity = 0.8
 }) => {
@@ -58,7 +58,7 @@ const SVGOverlay: React.FC<SVGOverlayProps> = ({
     const barraX = Math.min(startPoint.x, endPoint.x) - 20;
     const barraY = startPoint.y - barraHeight / 2;
     
-    // Línea azul punteada en el centro (separada 2px de los círculos)
+    // Línea roja punteada en el centro (separada 2px de los círculos)
     const lineaY = startPoint.y;
     const separacionCirculos = 2;
     
@@ -130,7 +130,7 @@ const SVGOverlay: React.FC<SVGOverlayProps> = ({
           opacity={0.8}
         />
         
-        {/* Línea azul punteada en el centro */}
+        {/* Línea roja punteada en el centro */}
         <line
           x1={svgElements.linea.x1}
           y1={svgElements.linea.y1}
