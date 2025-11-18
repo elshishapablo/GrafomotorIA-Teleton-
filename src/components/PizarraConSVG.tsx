@@ -125,11 +125,11 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
         ctx.fillStyle = '#ffffff';
         ctx.fill();
         
-        // Dibujar línea azul punteada siguiendo el contorno del cuadrado
+        // Dibujar línea roja punteada siguiendo el contorno del cuadrado
         ctx.beginPath();
         ctx.setLineDash([15, 6]);
         ctx.roundRect(centroX - mitadLado - offset + 20, centroY - mitadLado - offset + 20, lado + offset * 2 - 40, lado + offset * 2 - 40, 8);
-        ctx.strokeStyle = '#0066ff';
+        ctx.strokeStyle = '#E30613';
         ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -214,11 +214,11 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       
-      // Dibujar línea azul punteada siguiendo el contorno
+      // Dibujar línea roja punteada siguiendo el contorno
       ctx.beginPath();
       ctx.setLineDash([15, 6]);
       ctx.arc(centroX, centroY, radioExpandido - 20, 0, 2 * Math.PI);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -275,11 +275,11 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
         ctx.fillStyle = '#ffffff';
         ctx.fill();
         
-        // Dibujar línea azul punteada siguiendo el contorno
+        // Dibujar línea roja punteada siguiendo el contorno
         ctx.beginPath();
         ctx.setLineDash([15, 6]);
         ctx.arc(centroX, centroY, radioExpandido - 20, 0, 2 * Math.PI);
-        ctx.strokeStyle = '#0066ff';
+        ctx.strokeStyle = '#E30613';
         ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -299,7 +299,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       const distanciaMaxima = Math.max(...distanciasDesdeCentro);
       
       // El barraLength debe cubrir exactamente desde el centro hasta los extremos más lejanos
-      // Agregamos aproximadamente 1cm (40-50px) más de longitud para que cubra las líneas azules que sobresalen
+      // Agregamos aproximadamente 1cm (40-50px) más de longitud para que cubra las líneas rojas que sobresalen
       const offsetExtra = 50; // Aproximadamente 1cm en píxeles
       const barraLength = (distanciaMaxima * 2) + offsetExtra;
       
@@ -325,7 +325,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.fill();
       ctx.restore();
       
-      // Dibujar líneas azules punteadas siguiendo las diagonales
+      // Dibujar líneas rojas punteadas siguiendo las diagonales
       // Primera diagonal
       ctx.save();
       ctx.translate(centroX, centroY);
@@ -336,7 +336,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       const offsetBordeMM = 6 * pxPorMM; // 6mm desde el borde
       ctx.moveTo(-barraLength/2 + offsetBordeMM, 0);
       ctx.lineTo(barraLength/2 - offsetBordeMM, 0);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -350,7 +350,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.setLineDash([15, 6]);
       ctx.moveTo(-barraLength/2 + offsetBordeMM, 0);
       ctx.lineTo(barraLength/2 - offsetBordeMM, 0);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -471,14 +471,14 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.fillStyle = '#e0e0e0';
       ctx.fill();
       
-      // Dibujar líneas azules punteadas siguiendo los lados, desde vértice a vértice exactamente
+      // Dibujar líneas rojas punteadas siguiendo los lados, desde vértice a vértice exactamente
       // Lado superior-izquierdo: desde vértice superior hasta vértice inferior izquierdo
       ctx.save();
       ctx.setLineDash([15, 6]);
       ctx.beginPath();
       ctx.moveTo(verticeSuperior.x, verticeSuperior.y);
       ctx.lineTo(verticeInferiorIzquierdo.x, verticeInferiorIzquierdo.y);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -490,7 +490,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.beginPath();
       ctx.moveTo(verticeSuperior.x, verticeSuperior.y);
       ctx.lineTo(verticeInferiorDerecho.x, verticeInferiorDerecho.y);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -502,7 +502,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.beginPath();
       ctx.moveTo(verticeInferiorIzquierdo.x, verticeInferiorIzquierdo.y);
       ctx.lineTo(verticeInferiorDerecho.x, verticeInferiorDerecho.y);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -570,7 +570,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.fill();
       ctx.restore();
 
-      // Dibujar líneas azules punteadas siguiendo los brazos
+      // Dibujar líneas rojas punteadas siguiendo los brazos
       // Brazo horizontal
       ctx.save();
       ctx.translate(centroX, centroY);
@@ -578,7 +578,7 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.setLineDash([15, 6]);
       ctx.moveTo(-barraLengthH / 2 + radioCirculo + separacionCirculos, 0);
       ctx.lineTo(barraLengthH / 2 - radioCirculo - separacionCirculos, 0);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -591,13 +591,13 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.setLineDash([15, 6]);
       ctx.moveTo(0, -barraLengthV / 2 + radioCirculo + separacionCirculos);
       ctx.lineTo(0, barraLengthV / 2 - radioCirculo - separacionCirculos);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
 
-      // Círculos en los extremos de la cruz - exactamente en los extremos de las líneas azules
+      // Círculos en los extremos de la cruz - exactamente en los extremos de las líneas rojas
       const pxPorMM_cruz = 96 / 25.4;
       const offsetCirculo = radioCirculo + separacionCirculos + (1 * pxPorMM_cruz); // +1mm desde el borde
 
@@ -657,12 +657,12 @@ const PizarraConSVG = forwardRef<any, PizarraConSVGProps>(({
       ctx.fillStyle = '#e0e0e0';
       ctx.fill();
       
-      // Dibujar línea azul punteada diagonal
+      // Dibujar línea roja punteada diagonal
       ctx.beginPath();
       ctx.setLineDash([15, 6]);
       ctx.moveTo(-longitud/2 + radioCirculo + separacionCirculos, 0);
       ctx.lineTo(longitud/2 - radioCirculo - separacionCirculos, 0);
-      ctx.strokeStyle = '#0066ff';
+      ctx.strokeStyle = '#E30613';
       ctx.lineWidth = grosorModelo * (window.devicePixelRatio || 1);
       ctx.stroke();
       ctx.setLineDash([]);
